@@ -770,6 +770,7 @@ dependencies = [
  "software-licensing",
  "time",
  "tokio",
+ "zeroize",
 ]
 
 [[package]]

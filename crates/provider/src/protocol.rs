@@ -7,6 +7,7 @@ use software_licensing::{
     identifier, normalize_key, valid_time,
 };
 use time::{OffsetDateTime, format_description::well_known::Rfc3339};
+use zeroize::Zeroizing;
 
 /// The reviewed Polar contract. A removed version must never revoke a saved license.
 pub const API_VERSION: &str = "2026-10";
@@ -146,9 +147,15 @@ pub struct Intent {
     pub activation: Option<Activation>,
 }
 pub(crate) enum ExpectedReply {
-    Activate(String),
-    Validate(Activation),
+    Activate(Zeroizing<String>),
+    Validate(SavedIdentity),
     Deactivate,
+}
+
+pub(crate) struct SavedIdentity {
+    key: Zeroizing<String>,
+    instance: String,
+    benefit: String,
 }
 
 impl ExpectedReply {
@@ -229,7 +236,9 @@ pub(crate) fn request(
             if intent.activation.is_some() {
                 return Err(bad_configuration());
             }
-            let key = normalize_key(intent.license_key.as_deref().unwrap_or_default());
+            let key = Zeroizing::new(normalize_key(
+                intent.license_key.as_deref().unwrap_or_default(),
+            ));
             if key.is_empty() || key.len() > 4096 {
                 return Err(Failure::new(ErrorCode::InvalidLicenseKey));
             }
@@ -245,21 +254,32 @@ pub(crate) fn request(
             {
                 return Err(Failure::new(ErrorCode::InvalidLicense));
             }
-            let activation = activation.normalized()?;
-            let key = activation
-                .license_key
-                .as_deref()
-                .ok_or_else(bad_configuration)?;
+            let mut activation = activation.normalized()?;
+            let key = Zeroizing::new(
+                activation
+                    .license_key
+                    .take()
+                    .ok_or_else(bad_configuration)?,
+            );
             let instance = activation
                 .activation_identifier
-                .as_deref()
+                .take()
                 .ok_or_else(bad_configuration)?;
-            canonical_uuid(instance).map_err(|_| bad_configuration())?;
+            canonical_uuid(&instance).map_err(|_| bad_configuration())?;
             let validating = intent.operation == Operation::Validate;
-            let benefit = validating.then_some(activation.plan_identifier.as_str());
-            let body = encode(key, Some(instance), benefit, None)?;
+            let benefit = std::mem::take(&mut activation.plan_identifier);
+            let body = encode(
+                &key,
+                Some(&instance),
+                validating.then_some(benefit.as_str()),
+                None,
+            )?;
             let expected = if validating {
-                ExpectedReply::Validate(activation)
+                ExpectedReply::Validate(SavedIdentity {
+                    key,
+                    instance,
+                    benefit,
+                })
             } else {
                 ExpectedReply::Deactivate
             };
@@ -334,52 +354,43 @@ fn parse(
     value: &Value,
     now: Option<f64>,
 ) -> Result<ProviderReply, Failure> {
-    let activating = matches!(expected, ExpectedReply::Activate(_));
-    let (expected_key, expected_instance, expected_benefit) = match expected {
-        ExpectedReply::Activate(key) => (key.as_str(), None, None),
-        ExpectedReply::Validate(activation) => (
-            activation
-                .license_key
-                .as_deref()
-                .expect("validated license key"),
-            activation.activation_identifier.as_deref(),
-            Some(activation.plan_identifier.as_str()),
+    let (license, expected_key, saved) = match expected {
+        ExpectedReply::Activate(key) => (
+            value.get("license_key").ok_or_else(bad_response)?,
+            key.as_str(),
+            None,
         ),
-        ExpectedReply::Deactivate => unreachable!(),
-    };
-    let license = if activating {
-        value.get("license_key").ok_or_else(bad_response)?
-    } else {
-        value
+        ExpectedReply::Validate(saved) => (value, saved.key.as_str(), Some(saved)),
+        ExpectedReply::Deactivate => return Err(bad_response()),
     };
     let license_id = uuid_field(license, "id")?;
     let org = uuid_field(license, "organization_id")?;
     let benefit = uuid_field(license, "benefit_id")?;
     let identity_failure = || {
-        if activating {
-            Failure::new(ErrorCode::InvalidLicense)
-        } else {
+        if saved.is_some() {
             bad_response()
+        } else {
+            Failure::new(ErrorCode::InvalidLicense)
         }
     };
     // The validation request already admitted the saved benefit to the allowlist.
     if org != config.license_scope.organization_id
-        || !expected_benefit.map_or_else(
+        || !saved.map_or_else(
             || config.license_scope.admits_benefit(benefit),
-            |admitted| admitted == benefit,
+            |identity| identity.benefit == benefit,
         )
         || license.get("key").and_then(Value::as_str) != Some(expected_key)
     {
         return Err(identity_failure());
     }
-    let instance = if activating {
-        value
-    } else {
+    let instance = if saved.is_some() {
         value.get("activation").ok_or_else(bad_response)?
+    } else {
+        value
     };
     let instance_id = uuid_field(instance, "id")?;
     if uuid_field(instance, "license_key_id")? != license_id
-        || expected_instance.is_some_and(|expected| expected != instance_id)
+        || saved.is_some_and(|identity| identity.instance != instance_id)
     {
         return Err(identity_failure());
     }
@@ -391,39 +402,34 @@ fn parse(
     // Both subscriptions and perpetual purchases may have null expiry. Never infer
     // product tier or lifetime ownership from this field; benefit identity owns that.
     let expires_at = date(license.get("expires_at").ok_or_else(bad_response)?)?;
-    match expected {
-        ExpectedReply::Activate(_) => {
-            let activated_at = date(instance.get("created_at").ok_or_else(bad_response)?)?
-                .ok_or_else(bad_response)?;
-            Ok(ProviderReply::Activated {
-                activation: Activation {
-                    source: SOURCE.into(),
-                    plan_identifier: benefit.into(),
-                    activated_at,
-                    license_key: Some(expected_key.into()),
-                    activation_identifier: Some(instance_id.into()),
-                    expires_at,
-                }
-                .normalized()
-                .map_err(|_| bad_response())?,
-            })
+    if saved.is_some() {
+        if let Some(expires_at) = expires_at
+            && expires_at <= now.ok_or_else(bad_response)?
+        {
+            return Err(Failure::new(ErrorCode::ExpiredLicense));
         }
-        ExpectedReply::Validate(_) => {
-            if let Some(expires_at) = expires_at
-                && expires_at <= now.ok_or_else(bad_response)?
-            {
-                return Err(Failure::new(ErrorCode::ExpiredLicense));
-            }
-            Ok(ProviderReply::Validated {
-                validation: Validation {
-                    is_valid: true,
-                    plan_identifier: Some(benefit.into()),
-                    expires_at,
-                },
-            })
-        }
-        ExpectedReply::Deactivate => unreachable!(),
+        return Ok(ProviderReply::Validated {
+            validation: Validation {
+                is_valid: true,
+                plan_identifier: Some(benefit.into()),
+                expires_at,
+            },
+        });
     }
+    let activated_at =
+        date(instance.get("created_at").ok_or_else(bad_response)?)?.ok_or_else(bad_response)?;
+    Ok(ProviderReply::Activated {
+        activation: Activation {
+            source: SOURCE.into(),
+            plan_identifier: benefit.into(),
+            activated_at,
+            license_key: Some(expected_key.into()),
+            activation_identifier: Some(instance_id.into()),
+            expires_at,
+        }
+        .normalized()
+        .map_err(|_| bad_response())?,
+    })
 }
 fn uuid_field<'a>(value: &'a Value, name: &str) -> Result<&'a str, Failure> {
     let value = value
