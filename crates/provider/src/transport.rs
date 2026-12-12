@@ -14,6 +14,7 @@ use std::sync::atomic::Ordering;
 use std::{
     future::{Future, pending},
     pin::Pin,
+    sync::Arc,
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 use tokio::time::{Instant, sleep_until};
@@ -33,16 +34,21 @@ pub(crate) struct TestProgress {
 /// This type owns no runtime and starts no per-operation tasks. Each execution
 /// runs inside its caller's future. Dropping that future cancels local requests
 /// and sleeps; the server might already have applied an activation/deactivation.
+/// Clones share the same validated configuration and client.
 #[derive(Clone)]
 pub struct PolarLicenseProvider {
-    configuration: PolarLicenseConfig,
-    client: Client,
+    shared: Arc<ProviderState>,
     #[cfg(test)]
     test_endpoint: Option<String>,
     #[cfg(test)]
     pub(crate) test_wall_time: Option<SystemTime>,
     #[cfg(test)]
     pub(crate) test_progress: Option<std::sync::Arc<TestProgress>>,
+}
+
+struct ProviderState {
+    configuration: PolarLicenseConfig,
+    client: Client,
 }
 
 impl PolarLicenseProvider {
@@ -60,8 +66,10 @@ impl PolarLicenseProvider {
             .build()
             .map_err(|_| transport_failure())?;
         Ok(Self {
-            configuration,
-            client,
+            shared: Arc::new(ProviderState {
+                configuration,
+                client,
+            }),
             #[cfg(test)]
             test_endpoint: None,
             #[cfg(test)]
@@ -88,8 +96,8 @@ impl PolarLicenseProvider {
         cancelled: impl Future<Output = ()>,
     ) -> Result<ProviderReply, Failure> {
         let operation = intent.operation;
-        let deadline =
-            Instant::now() + Duration::from_secs_f64(self.configuration.operation_timeout_seconds);
+        let deadline = Instant::now()
+            + Duration::from_secs_f64(self.shared.configuration.operation_timeout_seconds);
         // Each await has the total deadline applied below. An outer timeout would
         // discard a known rate-limit rejection while sleeping, or a confirmed
         // mutation response just received at its deadline.
@@ -154,11 +162,12 @@ impl PolarLicenseProvider {
         cancelled: impl Future<Output = ()>,
     ) -> Result<ProviderReply, Failure> {
         tokio::pin!(cancelled);
-        let (prepared, body) = protocol::request(&self.configuration, intent)?;
-        let origin = self.configuration.environment.origin();
+        let config = &self.shared.configuration;
+        let (prepared, body) = protocol::request(config, intent)?;
+        let origin = config.environment.origin();
         #[cfg(test)]
         let origin = self.test_endpoint.as_deref().unwrap_or(origin);
-        let request = self.client.post(prepared.url(origin)).body(body);
+        let request = self.shared.client.post(prepared.url(origin)).body(body);
 
         let mut last_rejection = None;
         let mut attempt = 1;
@@ -172,10 +181,8 @@ impl PolarLicenseProvider {
                     failure
                 }));
             }
-            let request_deadline = deadline.min(
-                Instant::now()
-                    + Duration::from_secs_f64(self.configuration.request_timeout_seconds),
-            );
+            let request_deadline = deadline
+                .min(Instant::now() + Duration::from_secs_f64(config.request_timeout_seconds));
             let response = self
                 .send(
                     &request,
@@ -187,16 +194,11 @@ impl PolarLicenseProvider {
             let now = SystemTime::now();
             #[cfg(test)]
             let now = self.test_wall_time.unwrap_or(now);
-            let (delay, rejection) = match protocol::respond(
-                &self.configuration,
-                &prepared,
-                response,
-                attempt,
-                utc_time(now),
-            ) {
-                Decision::Complete(result) => return result,
-                Decision::Retry { delay, rejection } => (delay, rejection),
-            };
+            let (delay, rejection) =
+                match protocol::respond(config, &prepared, response, attempt, utc_time(now)) {
+                    Decision::Complete(result) => return result,
+                    Decision::Retry { delay, rejection } => (delay, rejection),
+                };
             let wake = Instant::now() + Duration::from_secs_f64(delay);
             if wake >= deadline {
                 return Err(rejection);

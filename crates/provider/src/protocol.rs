@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use software_licensing::{
     Activation, ErrorCode, Failure, MutationOutcome, Operation, ProviderReply, Validation,
-    identifier, normalize_key, valid_time,
+    identifier, required_license_key, valid_time,
 };
 use time::{OffsetDateTime, format_description::well_known::Rfc3339};
 use zeroize::Zeroizing;
@@ -236,12 +236,9 @@ pub(crate) fn request(
             if intent.activation.is_some() {
                 return Err(bad_configuration());
             }
-            let key = Zeroizing::new(normalize_key(
-                intent.license_key.as_deref().unwrap_or_default(),
-            ));
-            if key.is_empty() || key.len() > 4096 {
-                return Err(Failure::new(ErrorCode::InvalidLicenseKey));
-            }
+            let key = Zeroizing::new(required_license_key(
+                intent.license_key.unwrap_or_default(),
+            )?);
             let body = encode(&key, None, None, Some(&config.activation_instance_name))?;
             Ok((ExpectedReply::Activate(key), body))
         }

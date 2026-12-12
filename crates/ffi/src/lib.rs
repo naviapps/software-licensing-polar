@@ -120,7 +120,7 @@ pub unsafe extern "C" fn software_licensing_polar_provider_create(
         Ok(SoftwareLicensingPolarProvider { provider, runtime })
     })();
     match result {
-        Ok(provider) => Arc::into_raw(Arc::new(provider)).cast_mut(),
+        Ok(provider) => Box::into_raw(Box::new(provider)),
         Err(failure) => {
             if !error.is_null() {
                 unsafe {
@@ -140,7 +140,7 @@ pub unsafe extern "C" fn software_licensing_polar_provider_destroy(
     provider: *mut SoftwareLicensingPolarProvider,
 ) {
     if !provider.is_null() {
-        drop(unsafe { Arc::from_raw(provider) });
+        drop(unsafe { Box::from_raw(provider) });
     }
 }
 
@@ -164,11 +164,7 @@ pub unsafe extern "C" fn software_licensing_polar_operation_start(
     };
     let intent = unsafe { input(data, length) }.and_then(software_licensing::decode::<Intent>);
     let runtime = owner.runtime;
-    // The caller keeps its strong reference live until this call returns.
-    let provider = unsafe {
-        Arc::increment_strong_count(provider);
-        Arc::from_raw(provider)
-    };
+    let provider = owner.provider.clone();
     // The handle and the worker share a sticky cancellation signal in one allocation.
     let cancelled = Arc::new(SoftwareLicensingPolarOperation(Notify::new()));
     let operation = Arc::into_raw(Arc::clone(&cancelled)).cast_mut();
@@ -181,7 +177,6 @@ pub unsafe extern "C" fn software_licensing_polar_operation_start(
             Err(error) => Err(error),
             Ok(intent) => {
                 provider
-                    .provider
                     .execute_with_cancellation(intent, cancelled.0.notified())
                     .await
             }
