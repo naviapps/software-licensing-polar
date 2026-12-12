@@ -1,0 +1,55 @@
+[[native.artifacts]]
+id = "sdk"
+symbol_prefix = "software_licensing_polar_"
+minimum_macos = "26.0"
+
+[checks.swift]
+executable = "PolarConsumer"
+inputs = ["Package.swift", "Sources", "Artifacts", "ThirdParty", "LICENSE"]
+
+[checks.rust_c]
+git_url = "https://github.com/naviapps/software-licensing-polar.git"
+rust_packages = ["software-licensing-polar"]
+rust_git_dependencies = ["software-licensing"]
+rust_registry_dependencies = { tokio = ["macros", "rt"] }
+
+[checks.rust_c.c]
+framework = "Artifacts/CSoftwareLicensingPolar.xcframework/macos-arm64_x86_64/CSoftwareLicensingPolar.framework"
+header = "software_licensing_polar.h"
+c_fixture = "crates/ffi/tests/c/abi.c"
+
+[checks.nuget]
+package_id = "NaviApps.SoftwareLicensing.Polar"
+fixtures = ["fixtures/consumers/dotnet/Program.cs"]
+
+[distribution.macos]
+commands = [
+  ["cargo", "fetch", "--locked"],
+  ["make", "check-distribution", "test-installed-consumers"],
+]
+
+[distribution.windows]
+commands = [
+  ["rustup", "install", "--no-self-update"],
+  ["sdk-tooling", "python", "-m", "unittest", "discover", "-s", "distribution/tests"],
+  [
+    "sdk-tooling",
+    "windows",
+    "--driver-prepares-headers",
+    "-m",
+    "distribution.verify_windows",
+    "--native-aot",
+    "--export-native",
+  ],
+  [
+    "sdk-tooling",
+    "python",
+    "-m",
+    "distribution.verify_bindings",
+    "--verify-installed-consumers",
+    "win-x64",
+  ],
+]
+
+[distribution.nuget]
+pack = "distribution/pack_nuget.py"

@@ -1,0 +1,21 @@
+[workspace]
+members = ["crates/ffi", "crates/provider"]
+default-members = ["crates/provider"]
+resolver = "3"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+repository = "https://github.com/naviapps/software-licensing-polar"
+rust-version = "1.99"
+
+# The installed-consumer check reads this shared type dependency from the workspace.
+[workspace.dependencies]
+software-licensing = { git = "https://github.com/naviapps/software-licensing.git", rev = "9c7946ff2e84dfdc8ed1ff8f962d61d1975511fe" }
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = "none"
