@@ -42,18 +42,16 @@ class WindowsTests(unittest.TestCase):
             text=True,
         )
 
-    def test_windows_archive_selects_the_native_manifest_from_the_pinned_tree(self):
+    def test_windows_archive_includes_the_unified_manifest_from_the_pinned_tree(self):
         revision = "a" * 40
         checkout = Path("from-cargo")
         destination = Path("isolated-build")
-        for name, returncode in (("native.toml", 0), ("sdk-tooling.toml", 0), ("native.toml", 1)):
+        for returncode in (0, 1):
             with (
-                self.subTest(manifest=name, returncode=returncode),
+                self.subTest(returncode=returncode),
                 patch.object(windows.bindings, "locked_core_revision", return_value=revision),
                 patch.object(windows.bindings, "core_root", return_value=checkout),
-                patch.object(
-                    windows.subprocess, "check_output", side_effect=[revision, name]
-                ) as git,
+                patch.object(windows.subprocess, "check_output", return_value=revision) as git,
                 patch.object(windows.subprocess, "Popen") as archive,
                 patch.object(windows.tarfile, "open") as tar,
             ):
@@ -66,16 +64,14 @@ class WindowsTests(unittest.TestCase):
                     self.assertEqual(error.exception.cmd, archive.call_args.args[0])
                 else:
                     self.assertEqual(windows.stage_core({}, destination), revision)
-                ls_tree = git.call_args_list[1]
-                self.assertEqual(
-                    ls_tree.args[0][:5], ["git", "ls-tree", "--name-only", revision, "--"]
+                git.assert_called_once_with(
+                    ["git", "rev-parse", "HEAD"],
+                    cwd=checkout,
+                    env={"GIT_NO_REPLACE_OBJECTS": "1"},
+                    text=True,
                 )
-                self.assertEqual(set(ls_tree.args[0][5:]), {"native.toml", "sdk-tooling.toml"})
                 self.assertEqual(archive.call_args.args[0][:3], ["git", "archive", revision])
-                self.assertEqual(
-                    {"native.toml", "sdk-tooling.toml"}.intersection(archive.call_args.args[0]),
-                    {name},
-                )
+                self.assertIn("sdk-tooling.toml", archive.call_args.args[0])
                 self.assertEqual(archive.call_args.kwargs["cwd"], checkout)
                 self.assertEqual(archive.call_args.kwargs["stdout"], subprocess.PIPE)
                 tar.assert_called_once_with(fileobj=process.stdout, mode="r|")
