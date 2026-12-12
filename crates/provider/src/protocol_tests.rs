@@ -433,9 +433,10 @@ fn malformed_extensions_and_duplicate_reply_fields_do_not_establish_evidence() {
     let body = activation.strip_suffix('}').unwrap();
     for extension in [
         r#""extension":"\uD800""#,
+        r#""extension":{"\uD800":null}"#,
         r#""extension":1e999"#,
         &format!(r#""extension":{}0{}"#, "[".repeat(128), "]".repeat(128)),
-        &format!(r#""id":"{INSTANCE}""#),
+        &format!(r#""\u0069d":"{INSTANCE}""#),
     ] {
         let mut reply = response(200, None);
         reply.body = format!("{body},{extension}}}");
@@ -464,7 +465,8 @@ fn projected_reply_accepts_escaped_fields_and_well_formed_extensions() {
         .to_string()
         .replace("TEST-KEY", r#"\u0054EST-KEY"#);
     let mut reply = response(200, None);
-    reply.body = activation.replacen('{', r#"{"extension":{"flags":[true,null,-3,1.25]},"#, 1);
+    let extension = r#"{"flags":[true,null,-3,1.25],"id":"ignored","id":"still ignored"}"#;
+    reply.body = activation.replacen('{', &format!(r#"{{"activation":{extension},"#), 1);
     let ProviderReply::Activated { activation } =
         complete(decide(intent(Operation::Activate), reply)).unwrap()
     else {
