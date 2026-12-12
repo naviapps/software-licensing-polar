@@ -314,6 +314,9 @@ class WindowsTests(unittest.TestCase):
                 patch.object(windows, "verify_inherited_notices"),
                 patch.object(windows, "prepare_generated") as prepare,
                 patch.object(
+                    windows, "producer_tooling_revision", return_value="f" * 40
+                ) as core_tooling_revision,
+                patch.object(
                     windows, "pinned_tooling", return_value=core_modules.__getitem__
                 ) as select_core_tooling,
                 patch.object(windows, "stage_library", side_effect=stage) as stage_native,
@@ -353,7 +356,12 @@ class WindowsTests(unittest.TestCase):
                 self.assertEqual(core.parent.parent, scratch)
                 self.assertFalse(core.parent.exists())
                 core_plan.ffi_product.assert_called_once_with(core)
-                select_core_tooling.assert_called_once_with(core, core.parent / "core-tooling")
+                core_tooling_revision.assert_called_once_with(core, windows.SDK_TOOLING_URL)
+                select_core_tooling.assert_called_once_with(
+                    core.parent / "core-tooling",
+                    repository_url=windows.SDK_TOOLING_URL,
+                    revision="f" * 40,
+                )
                 core_modules["c_headers"].prepare_generated.assert_called_once_with(core, env=env)
                 for name in ("windows", "artifacts", "cargo"):
                     self.assertEqual(

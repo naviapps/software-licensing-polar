@@ -14,4 +14,7 @@ uv = "0.13.10"
 "github:bnjbvr/cargo-machete" = { version = "0.10.1", platforms.windows-arm64.asset_pattern = "*-x86_64-pc-windows-msvc.tar.gz" }
 
 [tasks.sdk-tooling]
-run = "uvx --from git+https://github.com/naviapps/sdk-tooling.git@5250a160d5354884675008ec3f1320ab2903758c sdk-tooling"
+run = """
+{%- set revision = read_toml(path='sdk-tooling.toml')['tooling']['revision'] -%}
+uvx --from git+https://github.com/naviapps/sdk-tooling.git@{{revision}} sdk-tooling
+"""

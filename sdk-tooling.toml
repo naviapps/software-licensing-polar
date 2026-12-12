@@ -1,3 +1,6 @@
+[tooling]
+revision = "07bf04025e3ac67c182bbfdcaa8a367c47c6fd5e"
+
 [[native.artifacts]]
 id = "sdk"
 symbol_prefix = "software_licensing_polar_"

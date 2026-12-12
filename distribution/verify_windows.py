@@ -11,7 +11,7 @@ import tarfile
 import tomllib
 from pathlib import Path
 
-from sdk_tooling.adapters import load, pinned_tooling, support_inputs
+from sdk_tooling.adapters import load, pinned_tooling, producer_tooling_revision, support_inputs
 from sdk_tooling.artifacts import file_sha256 as digest
 from sdk_tooling.c_headers import prepare_generated
 from sdk_tooling.manifest import MANIFEST
@@ -31,6 +31,7 @@ from distribution import verify_bindings as bindings
 ROOT = Path(__file__).resolve().parents[1]
 RECEIPT = "software-licensing-polar-windows.json"
 CORE_WINDOWS_BUILD = Path("dependencies/software-licensing")
+SDK_TOOLING_URL = "https://github.com/naviapps/sdk-tooling.git"
 
 
 def acceptance_source(env):
@@ -231,7 +232,11 @@ def main(argv=None):
             ]
         )
         prepare_generated(ROOT, env=env)
-        core_tooling = pinned_tooling(core, candidate / "core-tooling")
+        core_tooling = pinned_tooling(
+            candidate / "core-tooling",
+            repository_url=SDK_TOOLING_URL,
+            revision=producer_tooling_revision(core, SDK_TOOLING_URL),
+        )
         core_tooling("c_headers").prepare_generated(core, env=env)
         core_native = core_tooling("native_plan").ffi_product(core)
         vendor_native = ffi_product(ROOT, factory=load("ffi").FfiProduct)
