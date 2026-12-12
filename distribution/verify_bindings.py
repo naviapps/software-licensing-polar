@@ -150,7 +150,7 @@ def verify_installed_consumers(env, *, windows_x64=False):
     if source_manifest(env) is None:
         # Tooling checks the delivered commit in a fresh, isolated Git mirror.
         source, _ = locked_core_source(env, target=TARGET if windows_x64 else None)
-        options.extend(("--git-dependency-source", str(source)))
+        options.extend(("--git-dependency-source", f"{CORE_URL}={source}"))
     run(*tooling_command("rust-c-consumers", *options, root=ROOT), cwd=ROOT, env=env)
 
 

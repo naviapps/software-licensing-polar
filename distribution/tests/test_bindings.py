@@ -132,7 +132,7 @@ class DependencySourceTests(unittest.TestCase):
                 )
                 env = {"VM_RUNNER_SOURCE_MANIFEST": str(manifest)} if captured else {}
                 if not captured:
-                    options.extend(("--git-dependency-source", str(core)))
+                    options.extend(("--git-dependency-source", f"{bindings.CORE_URL}={core}"))
                 with (
                     self.subTest(windows_x64=windows_x64, captured=captured),
                     patch.object(
