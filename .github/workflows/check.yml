@@ -16,4 +16,4 @@ jobs:
     with:
       prepare-native: true
       source-macos: "26"
-      windows: managed
+      windows: rust

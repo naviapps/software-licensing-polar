@@ -21,10 +21,6 @@ framework = "Artifacts/CSoftwareLicensingPolar.xcframework/macos-arm64_x86_64/CS
 header = "software_licensing_polar.h"
 c_fixture = "crates/ffi/tests/c/abi.c"
 
-[checks.nuget]
-package_id = "NaviApps.SoftwareLicensing.Polar"
-fixtures = ["fixtures/consumers/dotnet/Program.cs"]
-
 [distribution.macos]
 commands = [
   ["rustup", "target", "add", "aarch64-apple-darwin", "x86_64-apple-darwin"],
@@ -42,8 +38,6 @@ commands = [
     "windows",
     "-m",
     "distribution.verify_windows",
-    "--native-aot",
-    "--export-native",
   ],
   [
     "sdk-tooling",
@@ -54,6 +48,3 @@ commands = [
     "win-x64",
   ],
 ]
-
-[distribution.nuget]
-pack = "distribution/pack_nuget.py"

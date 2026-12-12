@@ -1,7 +1,7 @@
 # SoftwareLicensing Polar
 
 A provider for Polar's public customer-portal license API with Rust, Swift and
-.NET interfaces. A single Rust implementation uses
+C interfaces. The Rust implementation uses
 [SoftwareLicensing](https://github.com/naviapps/software-licensing) types for activation,
 validation, deactivation and failures. SoftwareLicensing owns license state, offline
 grace and recovery. The host owns secure storage, commercial policy and the choice
@@ -57,12 +57,6 @@ identifies a native ABI mismatch. `unsupportedVersion` identifies a saved-record
 version the core cannot read. Use `LicenseRefreshOutcome` when handling refresh and
 release decisions.
 
-## .NET
-
-The `NaviApps.SoftwareLicensing.Polar` package provides a Polar implementation of
-`ILicenseProvider` for .NET 10. See the [.NET package guide](bindings/dotnet/README.md)
-for installing the matched package pair and connecting it to SoftwareLicensing.
-
 ## Rust
 
 Use Rust 1.99 or later. Depend on this Git repository at an exact published
@@ -92,6 +86,15 @@ The async `activate`, `validate` and `deactivate` methods accept and return
 SoftwareLicensing's public types. `execute_with_cancellation` takes a typed
 `Intent` and returns mutation outcome evidence when cancelled. Dropping the future
 stops local work and discards that evidence.
+
+## C
+
+Use the [ABI 3 header](crates/ffi/include/software_licensing_polar.h) from the
+same revision as the native library. On macOS, link `CSoftwareLicensingPolar.framework`
+from the XCFramework built by `make prepare-native`. On Windows, link the x64
+import library and keep the matching `software_licensing_polar.dll` available at
+runtime. The [C fixture](crates/ffi/tests/c/abi.c) demonstrates callback timing,
+ownership and cancellation with synthetic inputs.
 
 ## Protocol and security contract
 
@@ -173,10 +176,10 @@ mise exec -- make prepare-native
 mise exec -- make check
 ```
 
-`make check` runs lint, Clippy, C header verification, Rust and binding tests,
+`make check` runs lint, Clippy, C header verification, Rust and Swift tests,
 and the standalone Swift consumer. Protocol tests use synthetic inputs and
 transport tests use loopback servers. The [SDK checks](.github/workflows/check.yml)
-run Swift tests on macOS 26 and 27 and Rust and managed source tests on Windows x64.
+run Swift tests on macOS 26 and Rust tests on Windows x64.
 
 `prepare-native` reuses a verified framework and otherwise builds it with pinned
 SDK Tooling. `mise exec -- make native` explicitly rebuilds the framework. The
@@ -185,59 +188,33 @@ build uses the pinned `cbindgen` to generate the C header and module map. Run
 `mise exec -- make generate-header` to generate both files under `crates/ffi`.
 SwiftPM consumers use the copies included in the XCFramework.
 
-### Build the .NET binding from source
-
-After fetching the locked dependencies, build the binding from the repository root:
-
-```sh
-mise exec -- python3 -B -m distribution.verify_bindings --build-managed
-```
-
-Each build uses the core project resolved by Cargo. To develop against a local
-core checkout, set the `SoftwareLicensingProject` environment variable to its
-absolute project path. The source build and `make test-managed` both use that
-override. For direct .NET commands, pass the same path as
-`-p:SoftwareLicensingProject=...`. Platform packaging stages the native assets.
-
 ## Distribution checks
 
-[`sdk-tooling.toml`](sdk-tooling.toml) declares the distribution checks. Hosted
-macOS checks rebuild the XCFramework and verify it with a SwiftPM consumer.
-Hosted packaging uses the accepted Windows DLLs and macOS frameworks for Polar
-and its pinned core. Restore the pair tested on both platforms using the
-[.NET installation guide](bindings/dotnet/README.md#installation).
+[`sdk-tooling.toml`](sdk-tooling.toml) declares the hosted distribution checks.
+On macOS these build and verify the XCFramework with an independent SwiftPM
+consumer. Earlier managed releases are documented in the
+[archived .NET package guide](https://github.com/naviapps/software-licensing-polar/blob/d65c91b8fb9bca7acf32ed96f315af097db4e80c/bindings/dotnet/README.md).
 
 On macOS, `mise exec -- make check-distribution` verifies the built framework,
-bindings, distribution drivers and Swift/Rust dependency pins. Use `make test-c`
-or `make test-dotnet` to focus on one binding against the existing framework.
-C uses the compiler's default target. The managed package follows the selected
-.NET SDK. On Apple Silicon, set `DOTNET_BIN` to the pinned x64 SDK for Rosetta.
-The managed fixture checks callback ownership, cancellation and DTO framing.
-Native execution and clean restore check provider preflight, cancellation and
-storage recovery with synthetic inputs. Use separate feeds for local and combined
-packages.
+the C bindings, distribution drivers and Swift/Rust dependency pins. Use
+`mise exec -- make test-c` to check ownership and cancellation against the
+existing framework on the compiler's default target.
 
-The Windows x64 distribution check generates the Polar C header and runs the Native
-AOT package fixture with JSON reflection disabled. To run it locally, use a clean,
-committed checkout at a short path such as `C:\src\polar` on an owned Windows
-worker. The driver builds the pinned core in a separate temporary Cargo
-workspace. Install the host-native Rust version from
-[`rust-toolchain.toml`](rust-toolchain.toml), Visual Studio C++ tools for the x64
-target, and the x64 .NET SDK from [`global.json`](global.json).
-Set `DOTNET_BIN` to the absolute path of that SDK's executable. This example
-uses the default installation path on an x64 host.
+The Windows x64 distribution check runs Rust tests and a C executable against the
+verified Polar DLL. It checks the inherited notices against the pinned Core
+source. To run it locally, use a clean, committed checkout at a short path such
+as `C:\src\polar` on an owned Windows worker. Install the host-native Rust version
+from [`rust-toolchain.toml`](rust-toolchain.toml) and the Visual Studio C++ tools
+for the x64 target.
 
 ```powershell
-$env:DOTNET_BIN = 'C:\Program Files\dotnet\dotnet.exe'
 mise trust mise.toml
 mise install python uv "cargo:cbindgen"
 rustup target add x86_64-pc-windows-msvc
-mise run sdk-tooling -- python -m distribution.verify_windows --native-aot
+mise run sdk-tooling -- windows -m distribution.verify_windows
 ```
 
-On ARM64, select `DOTNET_BIN` using the
-[Windows on Arm setup](https://github.com/naviapps/sdk-tooling#windows-on-arm)
-and omit `--native-aot` to run the standard x64 fixture under emulation.
+Windows ARM64 runs the x64 fixtures under emulation.
 
 If Cargo reports that a dependency checkout path is too long, set `CARGO_HOME`
 to a short writable path before running the driver. Cargo checks out the pinned
@@ -252,19 +229,12 @@ mise exec -- cargo fetch --locked
 mise exec -- make test-installed-consumers
 ```
 
-On Windows, use the pinned Rust toolchain and Visual Studio C++ build tools.
-The x64 acceptance driver above fetches the locked core before this check:
-
-```powershell
-mise run sdk-tooling -- python -m distribution.verify_bindings --verify-installed-consumers win-x64
-```
-
 The direct Rust consumer command also accepts a complete checkout or bundle of the
 pinned SoftwareLicensing repository:
 
 ```sh
 mise run sdk-tooling -- rust-c-consumers --language rust \
-  --git-dependency-source naviapps/software-licensing=/absolute/path/to/software-licensing
+  --git-dependency-source https://github.com/naviapps/software-licensing.git=/absolute/path/to/software-licensing
 ```
 
 Add `--windows-architecture x64` on Windows. The Rust fixture checks the resolved

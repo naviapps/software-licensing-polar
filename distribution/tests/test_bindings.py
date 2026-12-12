@@ -1,18 +1,14 @@
-"""Verify the provider's managed dependency and package policy."""
+"""Check the native framework and immutable Core source selection."""
 
 import json
 import tempfile
 import unittest
-from contextlib import redirect_stderr
-from io import StringIO
-from itertools import product
 from pathlib import Path
 from unittest.mock import Mock, patch
 
 from sdk_tooling import adapters
 from sdk_tooling.windows_delivery import TARGET
 
-from distribution import pack_nuget as pack
 from distribution import verify_bindings as bindings
 
 
@@ -38,90 +34,7 @@ class MacOSRuntimeTests(unittest.TestCase):
         native.verify.assert_called_once_with()
 
 
-class NuGetFixtureTests(unittest.TestCase):
-    def test_result_path_is_validated_before_packing(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary)
-            existing = root / "existing"
-            existing.write_text("keep", encoding="utf-8")
-            runtime_args = [arg for runtime in pack.RUNTIMES for arg in ("--runtime", runtime)]
-            for path in (existing, root / "missing" / "result"):
-                with (
-                    self.subTest(path=path),
-                    patch.object(pack.sys, "platform", "darwin"),
-                    patch.object(pack, "pack_pair", side_effect=AssertionError("packing started")),
-                    redirect_stderr(StringIO()) as message,
-                ):
-                    with self.assertRaises(SystemExit) as error:
-                        pack.main([*runtime_args, "--result", str(path)])
-                    self.assertEqual(error.exception.code, 2)
-                    self.assertIn("must name a new file", message.getvalue())
-            self.assertEqual(existing.read_text(encoding="utf-8"), "keep")
-
-    def test_declared_consumers_stay_inside_the_checkout(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            parent = Path(temporary).resolve()
-            root = parent / "checkout"
-            root.mkdir()
-            (root / "First.cs").write_text("first", encoding="utf-8")
-            (root / "Second.cs").write_text("second", encoding="utf-8")
-            (parent / "Outside.cs").write_text("outside", encoding="utf-8")
-            manifest = root / "sdk-tooling.toml"
-            manifest.write_text(
-                '[checks.nuget]\nfixtures = ["Second.cs", "First.cs"]\n', encoding="utf-8"
-            )
-            self.assertEqual(
-                bindings.nuget_fixture_sources(root, adapters.load), ["second", "first"]
-            )
-            manifest.write_text('[checks.nuget]\nfixtures = ["../Outside.cs"]\n', encoding="utf-8")
-            with self.assertRaisesRegex(ValueError, "inside the checkout"):
-                bindings.nuget_fixture_sources(root, adapters.load)
-
-
 class DependencySourceTests(unittest.TestCase):
-    def test_managed_source_commands_select_a_core_project(self):
-        root = Path.cwd() / "relocated"
-        core = root / "immutable & core"
-        project = bindings.managed_project(core, bindings.CORE_PACKAGE)
-        explicit = str(root / "explicit core.csproj")
-        commands = (
-            ("--source-only", ("run", "--project", root / bindings.MANAGED_TESTS)),
-            ("--build-managed", ("build", bindings.managed_project(root, bindings.VENDOR_PACKAGE))),
-        )
-        overrides = (
-            ({}, True),
-            ({"CARGO_BUILD_TARGET": TARGET}, True),
-            ({"SoftwareLicensingProject": ""}, True),
-            ({"SoftwareLicensingProject": explicit}, False),
-            ({"SOFTWARELICENSINGPROJECT": explicit}, False),
-        )
-        for (mode, arguments), (override, resolves_core) in product(commands, overrides):
-            env = {"PATH": "selected-tools", **override}
-            with (
-                self.subTest(mode=mode, override=override),
-                patch.object(bindings, "ROOT", root),
-                patch.object(bindings.sys, "argv", ["verify_bindings", mode]),
-                patch.object(bindings.os, "environ", env),
-                patch.object(bindings, "core_root", return_value=core) as resolve,
-                patch.object(bindings, "run") as run,
-            ):
-                bindings.main()
-            expected = env
-            if resolves_core:
-                resolve.assert_called_once_with(env, target=env.get("CARGO_BUILD_TARGET"))
-                expected = env | {"SoftwareLicensingProject": str(project)}
-            else:
-                resolve.assert_not_called()
-            run.assert_called_once_with(
-                "dotnet",
-                *arguments,
-                "--disable-build-servers",
-                "--configuration",
-                "Release",
-                cwd=root,
-                env=expected,
-            )
-
     def test_installed_consumers_keep_the_host_and_delivery_selections(self):
         core = Path.cwd() / "cargo-checkout"
         manifest = Path.cwd() / "source-manifest.json"
@@ -153,7 +66,7 @@ class DependencySourceTests(unittest.TestCase):
                     )
                     run.assert_called_once_with("tooling-launcher", cwd=bindings.ROOT, env=env)
 
-    def test_pinned_dependency_resolves_managed_source_from_cargo_metadata(self):
+    def test_pinned_dependency_resolves_sdk_checkout_from_cargo_metadata(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             vendor = root / "vendor"
@@ -162,17 +75,18 @@ class DependencySourceTests(unittest.TestCase):
                 '[workspace.dependencies]\nsoftware-licensing = {git="https://example.invalid/core", rev="fixture"}\n'
             )
             core = root / "resolved-core"
-            project = (
-                core
-                / "bindings/dotnet/src/NaviApps.SoftwareLicensing/NaviApps.SoftwareLicensing.csproj"
+            manifest = core / "crates/core/Cargo.toml"
+            manifest.parent.mkdir(parents=True)
+            manifest.write_text('[package]\nname = "software-licensing"\n')
+            (core / "sdk-tooling.toml").write_text(
+                '[[native.artifacts]]\nid = "sdk"\nsymbol_prefix = "software_licensing_"\n'
             )
-            project.parent.mkdir(parents=True)
-            project.write_text('<Project Sdk="Microsoft.NET.Sdk" />')
+            (core / "Cargo.lock").write_text("version = 4\n")
             metadata = {
                 "packages": [
                     {
                         "name": "software-licensing",
-                        "manifest_path": str(core / "crates/core/Cargo.toml"),
+                        "manifest_path": str(manifest),
                     }
                 ]
             }
@@ -200,6 +114,23 @@ class DependencySourceTests(unittest.TestCase):
             self.assertEqual(
                 command.call_args_list[1].args[0], [*metadata_command, "--filter-platform", target]
             )
+
+    def test_resolved_checkout_must_match_the_locked_core_revision(self):
+        revision = "a" * 40
+        source = Path("cargo-checkout")
+        with (
+            patch.object(bindings, "locked_core_revision", return_value=revision),
+            patch.object(bindings, "core_root", return_value=source),
+            patch.object(bindings.subprocess, "check_output", return_value="b" * 40) as git,
+            self.assertRaisesRegex(ValueError, "differs from the pinned revision"),
+        ):
+            bindings.locked_core_source({}, target=TARGET)
+        git.assert_called_once_with(
+            ["git", "rev-parse", "HEAD"],
+            cwd=source,
+            env={"GIT_NO_REPLACE_OBJECTS": "1"},
+            text=True,
+        )
 
 
 if __name__ == "__main__":
