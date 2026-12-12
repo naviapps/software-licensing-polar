@@ -1,7 +1,6 @@
 """Verify the provider's managed dependency and package policy."""
 
 import json
-import os
 import tempfile
 import unittest
 from contextlib import redirect_stderr
@@ -102,7 +101,7 @@ class DependencySourceTests(unittest.TestCase):
                 self.subTest(mode=mode, override=override),
                 patch.object(bindings, "ROOT", root),
                 patch.object(bindings.sys, "argv", ["verify_bindings", mode]),
-                patch.dict(os.environ, env, clear=True),
+                patch.object(bindings.os, "environ", env),
                 patch.object(bindings, "core_root", return_value=core) as resolve,
                 patch.object(bindings, "run") as run,
             ):
