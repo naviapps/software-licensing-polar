@@ -884,6 +884,7 @@
         "features": [
           "default",
           "derive",
+          "rc",
           "serde_derive",
           "std"
         ],
@@ -900,6 +901,7 @@
         "features": [
           "default",
           "derive",
+          "rc",
           "serde_derive",
           "std"
         ],
@@ -914,6 +916,7 @@
       {
         "compilation": "host",
         "features": [
+          "rc",
           "result",
           "std"
         ],
@@ -928,6 +931,7 @@
       {
         "compilation": "target",
         "features": [
+          "rc",
           "result",
           "std"
         ],
@@ -1027,7 +1031,7 @@
           "lib"
         ],
         "name": "software-licensing",
-        "source": "git+https://github.com/naviapps/software-licensing.git?rev=9c7946ff2e84dfdc8ed1ff8f962d61d1975511fe#9c7946ff2e84dfdc8ed1ff8f962d61d1975511fe",
+        "source": "git+https://github.com/naviapps/software-licensing.git?rev=992b4cdf0042ac87a3aea1b0b886496bd3558152#992b4cdf0042ac87a3aea1b0b886496bd3558152",
         "targetName": "software_licensing",
         "version": "0.1.0"
       },
@@ -2466,6 +2470,7 @@
         "features": [
           "default",
           "derive",
+          "rc",
           "serde_derive",
           "std"
         ],
@@ -2482,6 +2487,7 @@
         "features": [
           "default",
           "derive",
+          "rc",
           "serde_derive",
           "std"
         ],
@@ -2496,6 +2502,7 @@
       {
         "compilation": "host",
         "features": [
+          "rc",
           "result",
           "std"
         ],
@@ -2510,6 +2517,7 @@
       {
         "compilation": "target",
         "features": [
+          "rc",
           "result",
           "std"
         ],
@@ -2609,7 +2617,7 @@
           "lib"
         ],
         "name": "software-licensing",
-        "source": "git+https://github.com/naviapps/software-licensing.git?rev=9c7946ff2e84dfdc8ed1ff8f962d61d1975511fe#9c7946ff2e84dfdc8ed1ff8f962d61d1975511fe",
+        "source": "git+https://github.com/naviapps/software-licensing.git?rev=992b4cdf0042ac87a3aea1b0b886496bd3558152#992b4cdf0042ac87a3aea1b0b886496bd3558152",
         "targetName": "software_licensing",
         "version": "0.1.0"
       },
@@ -6857,12 +6865,14 @@
           "aarch64-apple-darwin": [
             "default",
             "derive",
+            "rc",
             "serde_derive",
             "std"
           ],
           "x86_64-apple-darwin": [
             "default",
             "derive",
+            "rc",
             "serde_derive",
             "std"
           ]
@@ -6910,10 +6920,12 @@
         "checksum": "67dca2c9c51e58a4791a4b1ed58308b39c64224d349a935ab5039aa360942a48",
         "features": {
           "aarch64-apple-darwin": [
+            "rc",
             "result",
             "std"
           ],
           "x86_64-apple-darwin": [
+            "rc",
             "result",
             "std"
           ]
@@ -7208,19 +7220,19 @@
         },
         "inputs": {
           "Cargo.toml": "24512ca897be9bb916b387e2ca06988ee8b63e87ebd6d8bfa90bb296a21d9adf",
-          "crates/core/Cargo.toml": "9a5939b84a5b51b52f8dde366dada24c8e4fd1b57e8bd85dd69828c3cb8b2d1d",
+          "crates/core/Cargo.toml": "64b0108ad9c70fa06c40ff1ff16103ac95a3e1c4471a24cecd20621612e89d22",
           "crates/core/src/access.rs": "4dd3a5135c3b702d8693f3d9fbbaf8b465b3cad536389757b95accb80653db67",
           "crates/core/src/lib.rs": "d54b5fdfcbcf5eb65bb86d3a1e5a8bc9559cd621a9f81a59c74a5baac5708623",
           "crates/core/src/model.rs": "433ddfaa8ad4cb5583ca54131a63fc6fa68a568f4791dad38b6e526566bd4595",
           "crates/core/src/persistence.rs": "700cffc6ac1a8ebab1326be805abf5bf5f20c85313054e2cedfda1d752ff42c3",
-          "crates/core/src/session.rs": "39f7e5bd11dc03976ed69f1be1d5f5bf9306177cd7eb2500785f18ba385bfc59",
+          "crates/core/src/session.rs": "70969ed9e6d2311c29a0d5e4f99632881f83382fcd7847584b21dbc394e119de",
           "crates/core/tests/access.rs": "eae2e0acddfd761199383fcf774cb10166549e68046b93f315956874d4a20ace",
-          "crates/core/tests/effect_completion.rs": "4e42af10e04ef6881d729667b296d99afc9de566a4885c5394cc4d30c15b836b",
+          "crates/core/tests/effect_completion.rs": "34f8b35a85d11159e315866629a4268937d6ced4e2b760cc8e08e14ee7ba5e81",
           "crates/core/tests/lifecycle.rs": "752acd7aeb98f7aeeb9db9fe3dff0815fa6096c682f5ade6ea2ae8ebc6eba1c9",
           "crates/core/tests/values.rs": "4ce6d0a6e14d43d3785376c48772a22a5c2d12386fb24c671e75e41d01b732c1"
         },
         "name": "software-licensing",
-        "source": "git+https://github.com/naviapps/software-licensing.git?rev=9c7946ff2e84dfdc8ed1ff8f962d61d1975511fe#9c7946ff2e84dfdc8ed1ff8f962d61d1975511fe",
+        "source": "git+https://github.com/naviapps/software-licensing.git?rev=992b4cdf0042ac87a3aea1b0b886496bd3558152#992b4cdf0042ac87a3aea1b0b886496bd3558152",
         "version": "0.1.0"
       },
       {
@@ -7229,7 +7241,7 @@
           "x86_64-apple-darwin": []
         },
         "inputs": {
-          "Cargo.toml": "18825d9533238084a22a38912bc663c76607fb6c50e13a98d878febb19e26837",
+          "Cargo.toml": "44d12417db6fb45255d5806d2b77e57839780b6261bce7a7a823ed1c8fec9122",
           "crates/provider/Cargo.toml": "8aca1a5e40b2f3122559fd78795878f03c61f5bcb09437a790ac28755b7183dd"
         },
         "name": "software-licensing-polar",
@@ -7242,7 +7254,7 @@
           "x86_64-apple-darwin": []
         },
         "inputs": {
-          "Cargo.toml": "18825d9533238084a22a38912bc663c76607fb6c50e13a98d878febb19e26837",
+          "Cargo.toml": "44d12417db6fb45255d5806d2b77e57839780b6261bce7a7a823ed1c8fec9122",
           "crates/ffi/Cargo.toml": "d36e3d858d88e31d462883c58881e5dbf5df59049a053350b7230c6f0ca3dd53"
         },
         "name": "software-licensing-polar-ffi",
@@ -9758,8 +9770,8 @@
       "x86_64-apple-darwin"
     ],
     "workspaceInputs": {
-      "Cargo.lock": "6888f6efe02f58b8b8349ef8483e71544fcce7ae79e7cfb8233306524d91c742",
-      "Cargo.toml": "18825d9533238084a22a38912bc663c76607fb6c50e13a98d878febb19e26837",
+      "Cargo.lock": "db2c5bfc8e6eaf9743b97c8752c0b5abed1c647be64f26704cc30c20232c8281",
+      "Cargo.toml": "44d12417db6fb45255d5806d2b77e57839780b6261bce7a7a823ed1c8fec9122",
       "crates/ffi/Cargo.toml": "d36e3d858d88e31d462883c58881e5dbf5df59049a053350b7230c6f0ca3dd53",
       "crates/provider/Cargo.toml": "8aca1a5e40b2f3122559fd78795878f03c61f5bcb09437a790ac28755b7183dd",
       "rust-toolchain.toml": "6b1cf8341d9a08d76c6deb1e9df90a0b208d0ef0d00ee05e0173e9cd4f0f425d"
@@ -9777,8 +9789,8 @@
     "_software_licensing_polar_result_view"
   ],
   "inputs": {
-    "Cargo.lock": "6888f6efe02f58b8b8349ef8483e71544fcce7ae79e7cfb8233306524d91c742",
-    "Cargo.toml": "18825d9533238084a22a38912bc663c76607fb6c50e13a98d878febb19e26837",
+    "Cargo.lock": "db2c5bfc8e6eaf9743b97c8752c0b5abed1c647be64f26704cc30c20232c8281",
+    "Cargo.toml": "44d12417db6fb45255d5806d2b77e57839780b6261bce7a7a823ed1c8fec9122",
     "LICENSE": "e18e92825e5b064c568d67d636729c2d8669b61ea9d68b0fa5283b713d70aab1",
     "ThirdParty/LicenseKit/LICENSE": "b39443ebe1456bafd85250f7b01f85f3b4807b7db9e445298f2c442e020b6265",
     "ThirdParty/Rust/COPYRIGHT": "172020dbfd5b53a226dfde77616190a48dcff519b0bc0e6deb91a8450782c4af",
@@ -9987,7 +9999,7 @@
     "Artifacts/CSoftwareLicensingPolar.xcframework/macos-arm64_x86_64/CSoftwareLicensingPolar.framework/Headers": "036ae9446c4f0c59046671d1d96e2de4f606b340d8a5c1927b2d51bc293e0365",
     "Artifacts/CSoftwareLicensingPolar.xcframework/macos-arm64_x86_64/CSoftwareLicensingPolar.framework/Modules": "278b6b2d8f8418e2e4877a67a109b6e3865174e4fa7405870a643e95cbc2f783",
     "Artifacts/CSoftwareLicensingPolar.xcframework/macos-arm64_x86_64/CSoftwareLicensingPolar.framework/Resources": "c213ee8e9c523538d862da3e5716b64bf090f6a1be08914954ae33cfbda7dbb2",
-    "Artifacts/CSoftwareLicensingPolar.xcframework/macos-arm64_x86_64/CSoftwareLicensingPolar.framework/Versions/A/CSoftwareLicensingPolar": "60c3aafcef678b99217ed1fbc8b6c5e8c4185042e2d5625748dbeeff5506f1c1",
+    "Artifacts/CSoftwareLicensingPolar.xcframework/macos-arm64_x86_64/CSoftwareLicensingPolar.framework/Versions/A/CSoftwareLicensingPolar": "b9706fff02a29c41fe40dba2c18b124dd5f4420ff11ce263d95454f5136737ec",
     "Artifacts/CSoftwareLicensingPolar.xcframework/macos-arm64_x86_64/CSoftwareLicensingPolar.framework/Versions/A/Headers/software_licensing_polar.h": "f5dd928e20d36ecd518dda6a9de5113220698450e25df98bd4d6fcc040e99d8c",
     "Artifacts/CSoftwareLicensingPolar.xcframework/macos-arm64_x86_64/CSoftwareLicensingPolar.framework/Versions/A/Modules/module.modulemap": "2467ace3b408c876cc350ad33913fe4529ec7f8a1ee87a4d0288e5d41c7258de",
     "Artifacts/CSoftwareLicensingPolar.xcframework/macos-arm64_x86_64/CSoftwareLicensingPolar.framework/Versions/A/Resources/Info.plist": "c5f783ffc783e2b4c11ed6a9066c858f865098db9a42170dfe24eb9657f166b7",

@@ -19,7 +19,7 @@ let core: Package.Dependency =
   } else {
     .package(
       url: "https://github.com/naviapps/software-licensing.git",
-      revision: "9c7946ff2e84dfdc8ed1ff8f962d61d1975511fe")
+      revision: "992b4cdf0042ac87a3aea1b0b886496bd3558152")
   }
 
 let package = Package(

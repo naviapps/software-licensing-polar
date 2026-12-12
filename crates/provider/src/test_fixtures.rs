@@ -1,6 +1,7 @@
 use crate::{Intent, PolarLicenseConfig};
 use serde_json::{Value, json};
 use software_licensing::{Activation, Command, Effect, Operation, Policy, Record, Reply, Session};
+use std::sync::Arc;
 
 pub const ORGANIZATION: &str = "11111111-1111-4111-8111-111111111111";
 pub const BENEFIT: &str = "22222222-2222-4222-8222-222222222222";
@@ -50,7 +51,7 @@ pub fn restore_session(record: Option<Value>, now: f64) -> (Session, Reply) {
 }
 
 #[track_caller]
-pub fn pending_save(reply: Reply) -> (u64, Record) {
+pub fn pending_save(reply: Reply) -> (u64, Arc<Record>) {
     let Some(Effect::Persist { id, record }) = reply.effect else {
         panic!("Expected a journal write");
     };
