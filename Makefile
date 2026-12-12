@@ -1,6 +1,6 @@
 SDK_TOOLING ?= mise run sdk-tooling --
 .DEFAULT_GOAL := check
-.PHONY: check check-source test-managed check-distribution native native-verify check-header generate-header lint test test-rust test-distribution-tools test-c test-dotnet test-consumer test-installed-consumers format clean
+.PHONY: check check-source test-managed check-distribution native prepare-native native-verify check-header generate-header lint test test-rust test-distribution-tools test-c test-dotnet test-consumer test-installed-consumers format clean
 
 check: check-source test test-consumer
 
@@ -12,6 +12,9 @@ check-distribution: test-distribution-tools
 
 native:
 	$(SDK_TOOLING) xcframework
+
+prepare-native:
+	$(SDK_TOOLING) xcframework --ensure
 
 generate-header:
 	$(SDK_TOOLING) c-headers generate

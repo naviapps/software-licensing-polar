@@ -14,5 +14,6 @@ jobs:
   check:
     uses: naviapps/sdk-tooling/.github/workflows/check-sdk.yml@main
     with:
+      prepare-native: true
       source-macos: "26"
       windows: managed

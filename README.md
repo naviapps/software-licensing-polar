@@ -9,11 +9,14 @@ of provider.
 
 ## Swift
 
-Use Swift 6.3 or later on macOS 26 or later, with the universal framework for
-Apple Silicon and Intel. Select a published Polar Git revision and find the
-matching SoftwareLicensing revision in that revision's `Package.swift`.
+Use Swift 6.3 or later on macOS 26 or later. Clone this repository, check out the
+Polar revision you want, and follow [Development](#development) through
+`make prepare-native`. This builds the universal framework for Apple Silicon
+and Intel. Find the matching SoftwareLicensing revision in that Polar
+checkout's `Package.swift`.
 
-Create an empty `PolarConsumer` directory and save the following as `Package.swift`.
+Create a `PolarConsumer` directory beside the Polar checkout and save the
+following as `Package.swift`.
 
 ```swift
 // swift-tools-version: 6.3
@@ -23,9 +26,7 @@ let package = Package(
   name: "PolarConsumer",
   platforms: [.macOS(.v26)],
   dependencies: [
-    .package(
-      url: "https://github.com/naviapps/software-licensing-polar.git",
-      revision: "<published-polar-commit>"),
+    .package(name: "software-licensing-polar", path: "../software-licensing-polar"),
     .package(
       url: "https://github.com/naviapps/software-licensing.git",
       revision: "<core-commit-used-by-polar>"),
@@ -45,6 +46,9 @@ Save the [standalone Swift consumer](fixtures/consumers/swift/Sources/PolarConsu
 from the selected revision to `Sources/PolarConsumer/Consumer.swift`, then run
 `swift run PolarConsumer`. The consumer checks cancellation and storage recovery
 using synthetic inputs without contacting Polar.
+
+For Git installation of the previously bundled XCFramework, pin Polar to
+[`fbc910a3100afb7963e1eae5f8496879fc653d6f`](https://github.com/naviapps/software-licensing-polar/tree/fbc910a3100afb7963e1eae5f8496879fc653d6f#swift).
 
 In your app, pass the configured `PolarLicenseProvider` to `try LicenseManager(...)`.
 Configure a separate secure storage namespace for each environment. Keep the core
@@ -157,13 +161,15 @@ administration belong to the merchant's operator workflow.
 ## Development
 
 The repository pins Rust in [rust-toolchain.toml](rust-toolchain.toml). Install
-the tools from [mise.toml](mise.toml), then fetch the host's locked dependencies
-and run the local gate:
+the tools from [mise.toml](mise.toml), fetch the locked dependencies, and prepare
+the framework on macOS:
 
 ```sh
 mise trust mise.toml
 mise install
-mise exec -- cargo fetch --locked --target host-tuple
+mise exec -- rustup target add aarch64-apple-darwin x86_64-apple-darwin
+mise exec -- cargo fetch --locked
+mise exec -- make prepare-native
 mise exec -- make check
 ```
 
@@ -172,13 +178,12 @@ and the standalone Swift consumer. Protocol tests use synthetic inputs and
 transport tests use loopback servers. The [SDK checks](.github/workflows/check.yml)
 run Swift tests on macOS 26 and 27 and Rust and managed source tests on Windows x64.
 
-Before rebuilding the XCFramework with `mise exec -- make native`, install both
-Rust macOS targets with
-`mise exec -- rustup target add aarch64-apple-darwin x86_64-apple-darwin` and
-fetch all locked target dependencies with `mise exec -- cargo fetch --locked`.
-The native build uses the pinned `cbindgen` to generate the C header and module
-map. Run `mise exec -- make generate-header` to generate both files under
-`crates/ffi`. SwiftPM consumers use the copies included in the XCFramework.
+`prepare-native` reuses a verified framework and otherwise builds it with pinned
+SDK Tooling. `mise exec -- make native` explicitly rebuilds the framework. The
+XCFramework and its receipt are local outputs under `Artifacts/`. The native
+build uses the pinned `cbindgen` to generate the C header and module map. Run
+`mise exec -- make generate-header` to generate both files under `crates/ffi`.
+SwiftPM consumers use the copies included in the XCFramework.
 
 ### Build the .NET binding from source
 
@@ -202,7 +207,7 @@ Hosted packaging uses the accepted Windows DLLs and macOS frameworks for Polar
 and its pinned core. Restore the pair tested on both platforms using the
 [.NET installation guide](bindings/dotnet/README.md#installation).
 
-On macOS, `mise exec -- make check-distribution` verifies the tracked framework,
+On macOS, `mise exec -- make check-distribution` verifies the built framework,
 bindings, distribution drivers and Swift/Rust dependency pins. Use `make test-c`
 or `make test-dotnet` to focus on one binding against the existing framework.
 C uses the compiler's default target. The managed package follows the selected

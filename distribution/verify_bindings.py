@@ -319,7 +319,7 @@ def main():
         choices=("all", "c"),
         nargs="?",
         const="all",
-        help="Verify the tracked framework before both bindings or only C",
+        help="Verify the built framework before both bindings or only C",
     )
     mode.add_argument("--verify-swift-pin", action="store_true")
     mode.add_argument(

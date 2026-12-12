@@ -24,7 +24,9 @@ fixtures = ["fixtures/consumers/dotnet/Program.cs"]
 
 [distribution.macos]
 commands = [
+  ["rustup", "target", "add", "aarch64-apple-darwin", "x86_64-apple-darwin"],
   ["cargo", "fetch", "--locked"],
+  ["sdk-tooling", "xcframework", "--ensure"],
   ["make", "check-distribution", "test-installed-consumers"],
 ]
 

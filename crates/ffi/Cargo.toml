@@ -11,6 +11,9 @@ rust-version.workspace = true
 module = "CSoftwareLicensingPolar"
 generated = true
 
+[package.metadata.xcframework]
+bundle-identifier = "com.naviapps.native.CSoftwareLicensingPolar"
+
 [lib]
 name = "software_licensing_polar"
 crate-type = ["cdylib"]
