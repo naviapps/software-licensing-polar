@@ -152,14 +152,20 @@ using (var cancellation = new CancellationTokenSource())
 
 var deferred = new FakeNative();
 var disposed = new PolarLicenseProvider(config, deferred);
-var pending = disposed.ActivateAsync(request);
-Check(NativeOperation.OutstandingContexts == 1, "Pending callback context must be rooted.");
-disposed.Dispose(); disposed.Dispose();
-Check(deferred.OperationDestroys == 1 && deferred.ProviderDestroys == 1 && NativeOperation.OutstandingContexts == 1, "Destroy requests cancellation but cannot free the callback context.");
-GC.Collect(); GC.WaitForPendingFinalizers();
-deferred.Complete(deferred.LastOperation, 1, FakeNative.Cancelled);
-await Cancelled(pending);
-Check(NativeOperation.OutstandingContexts == 0 && deferred.ResultDestroys == 1, "Completion after disposal must release the retained context/result.");
+using (var cancellation = new CancellationTokenSource())
+{
+    var pending = disposed.ActivateAsync(request, cancellation.Token);
+    Check(NativeOperation.OutstandingContexts == 1, "Pending callback context must be rooted.");
+    disposed.Dispose(); disposed.Dispose();
+    cancellation.Cancel();
+    Check(deferred.Cancels == 1 && deferred.OperationDestroys == 0 && deferred.ProviderDestroys == 1 && NativeOperation.OutstandingContexts == 1,
+        "Provider and token cancellation must share one signal and keep the operation and context alive until completion.");
+    GC.Collect(); GC.WaitForPendingFinalizers();
+    deferred.Complete(deferred.LastOperation, 1, FakeNative.Cancelled);
+    await Cancelled(pending);
+    Check(NativeOperation.OutstandingContexts == 0 && deferred.OperationDestroys == 1 && deferred.ResultDestroys == 1,
+        "Completion after disposal must release each retained owner exactly once.");
+}
 try { await disposed.ActivateAsync(request); throw new System.Diagnostics.UnreachableException("Disposed provider accepted work."); }
 catch (ObjectDisposedException) { }
 Check(deferred.Starts == 1, "Disposal prevents new native work.");
@@ -174,13 +180,14 @@ using (var cancellation = new CancellationTokenSource())
     Check(cancelInline.Cancels == 1 && cancelInline.OperationDestroys == 1, "Inline cancel completion must not deadlock or destroy a leased native handle early.");
 }
 
-var beforeInstall = new FakeNative { CompleteDuringDestroy = true };
+var beforeInstall = new FakeNative { CompleteDuringCancel = true };
 using (var cancellation = new CancellationTokenSource())
 using (var installing = new PolarLicenseProvider(config, beforeInstall))
 {
     beforeInstall.OnStart = () => { installing.Dispose(); cancellation.Cancel(); };
     await Cancelled(installing.ActivateAsync(request, cancellation.Token));
-    Check(beforeInstall.Cancels == 0 && beforeInstall.OperationDestroys == 1 && beforeInstall.ProviderDestroys == 1 && NativeOperation.OutstandingContexts == 0, "Cancellation after disposal must leave the pending handle on the destruction path.");
+    Check(beforeInstall.Cancels == 1 && beforeInstall.OperationDestroys == 1 && beforeInstall.ProviderDestroys == 1 && NativeOperation.OutstandingContexts == 0,
+        "Disposal and token cancellation before handle installation must forward one signal and allow inline completion.");
 }
 
 var cancellationBeforeInstall = new FakeNative { CompleteDuringCancel = true };
@@ -208,9 +215,10 @@ for (int i = 0; i < 64; i++)
     using var cancellation = new CancellationTokenSource();
     using var provider = new PolarLicenseProvider(config, race);
     var operation = provider.ActivateAsync(request, cancellation.Token);
-    await Task.WhenAll(Task.Run(cancellation.Cancel), Task.Run(() => race.Complete(race.LastOperation, 0, FakeNative.Activated)));
+    await Task.WhenAll(Task.Run(cancellation.Cancel), Task.Run(provider.Dispose), Task.Run(() => race.Complete(race.LastOperation, 0, FakeNative.Activated)));
     await operation;
-    Check(race.OperationDestroys == 1 && race.ResultDestroys == 1, "Completion/cancellation race released an owner more than once.");
+    Check(race.Cancels <= 1 && race.OperationDestroys == 1 && race.ProviderDestroys == 1 && race.ResultDestroys == 1,
+        "Completion, cancellation and disposal must signal at most once and release each owner once.");
 }
 Check(NativeOperation.OutstandingContexts == 0, "Race contexts leaked.");
 

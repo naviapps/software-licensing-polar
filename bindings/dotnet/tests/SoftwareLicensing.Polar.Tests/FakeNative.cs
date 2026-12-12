@@ -16,7 +16,6 @@ sealed class FakeNative : IProviderNative
     private long sequence = 1;
     internal bool CompleteDuringStart;
     internal bool CompleteDuringCancel;
-    internal bool CompleteDuringDestroy;
     internal bool NullStart;
     internal bool InvalidConfiguration;
     internal bool ThrowOnStart;
@@ -81,7 +80,6 @@ sealed class FakeNative : IProviderNative
         var entry = operations[operation];
         if (Interlocked.Exchange(ref entry.Destroyed, 1) != 0) throw new System.Diagnostics.UnreachableException("Duplicate native destruction.");
         Interlocked.Increment(ref OperationDestroys);
-        if (CompleteDuringDestroy && Volatile.Read(ref entry.Completed) == 0) Complete(operation, 1, Cancelled);
     }
     public PolarReply Consume(IntPtr result)
     {

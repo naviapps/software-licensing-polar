@@ -110,7 +110,7 @@ public sealed class PolarLicenseProvider : ILicenseProvider, IDisposable
             active = null;
         }
         if (pending is null) return;
-        foreach (var operation in pending) operation.Destroy();
+        foreach (var operation in pending) operation.Cancel();
         provider.Dispose();
     }
 }

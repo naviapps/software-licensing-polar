@@ -5,7 +5,7 @@ namespace NaviApps.SoftwareLicensing.Polar;
 /// <summary>Owns the foreign context until completion, independently of native handle disposal.</summary>
 internal sealed class NativeOperation(IProviderNative native, Action<NativeOperation> onCompleted, CancellationToken token)
 {
-    private enum State { Pending, CancelRequested, DestroyRequested, Completed }
+    private enum State { Pending, CancelRequested, Completed }
 
     private readonly object gate = new();
     private readonly TaskCompletionSource<PolarReply> source = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -42,16 +42,14 @@ internal sealed class NativeOperation(IProviderNative native, Action<NativeOpera
         // a handle and complete exactly once through Completion.
         if (started == IntPtr.Zero) { Finish(null, new LicenseException(LicenseErrorCode.InvalidData)); return; }
         var installed = new OperationHandle(started, native);
-        bool dispose;
-        bool cancel;
+        State installation;
         lock (gate)
         {
-            dispose = state is State.Completed or State.DestroyRequested;
-            cancel = state == State.CancelRequested;
-            if (!dispose) operation = installed;
+            installation = state;
+            if (state != State.Completed) operation = installed;
         }
-        if (dispose) installed.Dispose();
-        else if (cancel) Cancel();
+        if (installation == State.Completed) installed.Dispose();
+        else if (installation == State.CancelRequested) RequestCancellation(installed);
     }
 
     private static void Complete(IntPtr pointer, IntPtr result)
@@ -112,34 +110,25 @@ internal sealed class NativeOperation(IProviderNative native, Action<NativeOpera
         else source.TrySetException(new LicenseException(LicenseErrorCode.UnexpectedProviderResponse));
     }
 
-    private void Cancel()
+    internal void Cancel()
     {
         OperationHandle? current;
         lock (gate)
         {
-            if (state is State.Completed or State.DestroyRequested) return;
+            if (state != State.Pending) return;
             state = State.CancelRequested;
             current = operation;
         }
-        try { current?.Cancel(); }
+        RequestCancellation(current);
+    }
+
+    private static void RequestCancellation(OperationHandle? operation)
+    {
+        try { operation?.Cancel(); }
         catch
         {
             // Cancellation is best effort. Never unwind into CancellationTokenSource
             // or free the foreign context while its native completion is still pending.
         }
-    }
-
-    internal void Destroy()
-    {
-        OperationHandle? current;
-        lock (gate)
-        {
-            if (state == State.Completed) return;
-            state = State.DestroyRequested;
-            current = operation;
-            operation = null;
-        }
-        // Destroy requests cancellation; only the eventual callback frees the context.
-        current?.Dispose();
     }
 }
