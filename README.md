@@ -109,6 +109,9 @@ The stored issuer is `polar`; `planIdentifier` is the verified benefit UUID. A
 validation response with a mismatched key, organization, benefit or activation is
 an unexpected provider response. A saved grant can use the core's existing bounded
 grace policy from its last successful validation.
+Malformed JSON or duplicate recognized response fields prevent the body from
+establishing license or activation evidence. The same field names are reserved
+in each license and activation object. Other well-formed fields are ignored.
 
 The explicit nullable `expires_at` field is required. **A null expiry does not mean
 Lifetime:** Polar's subscription keys have no expiry while active and become

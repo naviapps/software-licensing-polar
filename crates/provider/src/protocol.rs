@@ -1,11 +1,15 @@
 //! Versioned public Polar license operations. No merchant token or billing API.
 use reqwest::{StatusCode, header::HeaderValue};
-use serde::{Deserialize, Serialize};
-use serde_json::Value;
+use serde::{
+    Deserialize, Deserializer, Serialize,
+    de::{MapAccess, SeqAccess, Visitor},
+};
+use serde_json::value::RawValue;
 use software_licensing::{
     Activation, ErrorCode, Failure, MutationOutcome, Operation, ProviderReply, Validation,
     identifier, required_license_key, valid_time,
 };
+use std::borrow::Cow;
 use time::{OffsetDateTime, format_description::well_known::Rfc3339};
 use zeroize::Zeroizing;
 
@@ -303,9 +307,7 @@ pub(crate) fn respond(
         let deactivating = matches!(expected, ExpectedReply::Deactivate);
         let result = match response.status {
             StatusCode::OK if response.version_confirmed && !deactivating => {
-                serde_json::from_str(&response.body)
-                    .map_err(|_| bad_response())
-                    .and_then(|value| parse(config, expected, &value, now))
+                parse(config, expected, &response.body, now)
             }
             StatusCode::NO_CONTENT
                 if response.version_confirmed && deactivating && response.body.is_empty() =>
@@ -345,24 +347,120 @@ pub(crate) fn respond(
         read_only,
     )))
 }
+/// Only read the versioned fields that can establish license or instance evidence.
+/// Raw values defer field checks until the scope, relationship or status needs them.
+#[derive(Clone, Copy, Deserialize)]
+struct ReplyFields<'a> {
+    #[serde(borrow)]
+    id: Option<&'a RawValue>,
+    #[serde(borrow)]
+    organization_id: Option<&'a RawValue>,
+    #[serde(borrow)]
+    benefit_id: Option<&'a RawValue>,
+    #[serde(borrow)]
+    key: Option<&'a RawValue>,
+    #[serde(borrow)]
+    status: Option<&'a RawValue>,
+    #[serde(borrow, default, deserialize_with = "present")]
+    expires_at: Option<&'a RawValue>,
+    #[serde(borrow)]
+    activation: Option<&'a RawValue>,
+    #[serde(borrow)]
+    license_key: Option<&'a RawValue>,
+    #[serde(borrow)]
+    license_key_id: Option<&'a RawValue>,
+    #[serde(borrow)]
+    created_at: Option<&'a RawValue>,
+}
+
+fn present<'de, D: Deserializer<'de>>(de: D) -> Result<Option<&'de RawValue>, D::Error> {
+    <&RawValue>::deserialize(de).map(Some)
+}
+
+fn object<'a, T: Deserialize<'a>>(json: &'a str) -> Result<T, Failure> {
+    // Derived structs also accept positional arrays. The protocol uses objects.
+    if !json.trim_start().starts_with('{') {
+        return Err(bad_response());
+    }
+    serde_json::from_str(json).map_err(|_| bad_response())
+}
+
+// Raw and ignored values use a permissive scanner in serde_json. Validate all
+// values first so unread extension fields cannot loosen the response contract.
+struct JsonSyntax;
+
+impl<'de> Deserialize<'de> for JsonSyntax {
+    fn deserialize<D: Deserializer<'de>>(de: D) -> Result<Self, D::Error> {
+        de.deserialize_any(Self)
+    }
+}
+
+impl<'de> Visitor<'de> for JsonSyntax {
+    type Value = Self;
+
+    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str("a JSON value")
+    }
+    fn visit_bool<E>(self, _: bool) -> Result<Self, E> {
+        Ok(self)
+    }
+    fn visit_i64<E>(self, _: i64) -> Result<Self, E> {
+        Ok(self)
+    }
+    fn visit_u64<E>(self, _: u64) -> Result<Self, E> {
+        Ok(self)
+    }
+    fn visit_f64<E>(self, _: f64) -> Result<Self, E> {
+        Ok(self)
+    }
+    fn visit_str<E>(self, _: &str) -> Result<Self, E> {
+        Ok(self)
+    }
+    fn visit_unit<E>(self) -> Result<Self, E> {
+        Ok(self)
+    }
+    fn visit_seq<A: SeqAccess<'de>>(self, mut sequence: A) -> Result<Self, A::Error> {
+        while sequence.next_element::<Self>()?.is_some() {}
+        Ok(self)
+    }
+    fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Self, A::Error> {
+        while map.next_entry::<Self, Self>()?.is_some() {}
+        Ok(self)
+    }
+}
+
+fn response_object<'a, T: Deserialize<'a>>(json: &'a str) -> Result<T, Failure> {
+    serde_json::from_str::<JsonSyntax>(json).map_err(|_| bad_response())?;
+    object(json)
+}
+
+#[derive(Deserialize)]
+struct JsonString<'a>(#[serde(borrow)] Cow<'a, str>);
+
+fn text(field: Option<&RawValue>) -> Option<Cow<'_, str>> {
+    let JsonString(value) = serde_json::from_str(field?.get()).ok()?;
+    Some(value)
+}
+
 fn parse(
     config: &PolarLicenseConfig,
     expected: &ExpectedReply,
-    value: &Value,
+    body: &str,
     now: Option<f64>,
 ) -> Result<ProviderReply, Failure> {
+    let response: ReplyFields<'_> = response_object(body)?;
     let (license, expected_key, saved) = match expected {
         ExpectedReply::Activate(key) => (
-            value.get("license_key").ok_or_else(bad_response)?,
+            object(response.license_key.ok_or_else(bad_response)?.get())?,
             key.as_str(),
             None,
         ),
-        ExpectedReply::Validate(saved) => (value, saved.key.as_str(), Some(saved)),
+        ExpectedReply::Validate(saved) => (response, saved.key.as_str(), Some(saved)),
         ExpectedReply::Deactivate => return Err(bad_response()),
     };
-    let license_id = uuid_field(license, "id")?;
-    let org = uuid_field(license, "organization_id")?;
-    let benefit = uuid_field(license, "benefit_id")?;
+    let license_id = uuid_field(license.id)?;
+    let org = uuid_field(license.organization_id)?;
+    let benefit = uuid_field(license.benefit_id)?;
     let identity_failure = || {
         if saved.is_some() {
             bad_response()
@@ -373,32 +471,32 @@ fn parse(
     // The validation request already admitted the saved benefit to the allowlist.
     if org != config.license_scope.organization_id
         || !saved.map_or_else(
-            || config.license_scope.admits_benefit(benefit),
-            |identity| identity.benefit == benefit,
+            || config.license_scope.admits_benefit(&benefit),
+            |identity| identity.benefit == benefit.as_ref(),
         )
-        || license.get("key").and_then(Value::as_str) != Some(expected_key)
+        || text(license.key).as_deref() != Some(expected_key)
     {
         return Err(identity_failure());
     }
     let instance = if saved.is_some() {
-        value.get("activation").ok_or_else(bad_response)?
+        object(response.activation.ok_or_else(bad_response)?.get())?
     } else {
-        value
+        response
     };
-    let instance_id = uuid_field(instance, "id")?;
-    if uuid_field(instance, "license_key_id")? != license_id
-        || saved.is_some_and(|identity| identity.instance != instance_id)
+    let instance_id = uuid_field(instance.id)?;
+    if uuid_field(instance.license_key_id)? != license_id
+        || saved.is_some_and(|identity| identity.instance != instance_id.as_ref())
     {
         return Err(identity_failure());
     }
-    match license.get("status").and_then(Value::as_str) {
+    match text(license.status).as_deref() {
         Some("granted") => {}
         Some("revoked" | "disabled") => return Err(Failure::new(ErrorCode::InvalidLicense)),
         _ => return Err(bad_response()),
     }
     // Both subscriptions and perpetual purchases may have null expiry. Never infer
     // product tier or lifetime ownership from this field; benefit identity owns that.
-    let expires_at = date(license.get("expires_at").ok_or_else(bad_response)?)?;
+    let expires_at = date(license.expires_at)?;
     if saved.is_some() {
         if let Some(expires_at) = expires_at
             && expires_at <= now.ok_or_else(bad_response)?
@@ -408,46 +506,48 @@ fn parse(
         return Ok(ProviderReply::Validated {
             validation: Validation {
                 is_valid: true,
-                plan_identifier: Some(benefit.into()),
+                plan_identifier: Some(benefit.into_owned()),
                 expires_at,
             },
         });
     }
-    let activated_at =
-        date(instance.get("created_at").ok_or_else(bad_response)?)?.ok_or_else(bad_response)?;
+    let activated_at = date(instance.created_at)?.ok_or_else(bad_response)?;
     Ok(ProviderReply::Activated {
         activation: Activation {
             source: SOURCE.into(),
-            plan_identifier: benefit.into(),
+            plan_identifier: benefit.into_owned(),
             activated_at,
             license_key: Some(expected_key.into()),
-            activation_identifier: Some(instance_id.into()),
+            activation_identifier: Some(instance_id.into_owned()),
             expires_at,
         }
         .normalized()
         .map_err(|_| bad_response())?,
     })
 }
-fn uuid_field<'a>(value: &'a Value, name: &str) -> Result<&'a str, Failure> {
-    let value = value
-        .get(name)
-        .and_then(Value::as_str)
-        .ok_or_else(bad_response)?;
-    canonical_uuid(value)?;
+fn uuid_field(field: Option<&RawValue>) -> Result<Cow<'_, str>, Failure> {
+    let value = text(field).ok_or_else(bad_response)?;
+    canonical_uuid(&value)?;
     Ok(value)
 }
-fn date(value: &Value) -> Result<Option<f64>, Failure> {
-    match value {
-        Value::Null => Ok(None),
-        Value::String(s) => {
-            let date = OffsetDateTime::parse(s, &Rfc3339).map_err(|_| bad_response())?;
-            let seconds = date.unix_timestamp() as f64 + f64::from(date.nanosecond()) / 1e9;
-            valid_time(seconds).map_err(|_| bad_response())?;
-            Ok(Some(seconds))
-        }
-        _ => Err(bad_response()),
+fn date(field: Option<&RawValue>) -> Result<Option<f64>, Failure> {
+    let value = field.ok_or_else(bad_response)?;
+    if value.get() == "null" {
+        return Ok(None);
     }
+    let value = text(Some(value)).ok_or_else(bad_response)?;
+    let date = OffsetDateTime::parse(&value, &Rfc3339).map_err(|_| bad_response())?;
+    let seconds = date.unix_timestamp() as f64 + f64::from(date.nanosecond()) / 1e9;
+    valid_time(seconds).map_err(|_| bad_response())?;
+    Ok(Some(seconds))
 }
+
+#[derive(Deserialize)]
+struct Rejection<'a> {
+    #[serde(borrow)]
+    error: Cow<'a, str>,
+}
+
 fn http_failure(response: &HttpResponse, retry_delay: Option<f64>, read_only: bool) -> Failure {
     let status = response.status;
     let confirmed_rejection = status.is_client_error() && response.version_confirmed;
@@ -457,8 +557,8 @@ fn http_failure(response: &HttpResponse, retry_delay: Option<f64>, read_only: bo
         StatusCode::TOO_MANY_REQUESTS => ErrorCode::RateLimited,
         status if status.is_server_error() => ErrorCode::ServerFailure,
         _ if response.expected_rejection_error().is_some_and(|expected| {
-            serde_json::from_str::<Value>(&response.body)
-                .is_ok_and(|value| value.get("error").and_then(Value::as_str) == Some(expected))
+            response_object::<Rejection<'_>>(&response.body)
+                .is_ok_and(|value| value.error == expected)
         }) =>
         {
             ErrorCode::InvalidLicense

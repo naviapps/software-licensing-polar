@@ -426,6 +426,53 @@ fn malformed_json_success_and_redirect_mutations_remain_unknown() {
         }
     }
 }
+
+#[test]
+fn malformed_extensions_and_duplicate_reply_fields_do_not_establish_evidence() {
+    let activation = granted_response(Operation::Activate).to_string();
+    let body = activation.strip_suffix('}').unwrap();
+    for extension in [
+        r#""extension":"\uD800""#,
+        r#""extension":1e999"#,
+        &format!(r#""extension":{}0{}"#, "[".repeat(128), "]".repeat(128)),
+        &format!(r#""id":"{INSTANCE}""#),
+    ] {
+        let mut reply = response(200, None);
+        reply.body = format!("{body},{extension}}}");
+        let failure = failure(decide(intent(Operation::Activate), reply));
+        assert_eq!(failure.code, ErrorCode::UnexpectedProviderResponse);
+        assert_eq!(failure.mutation_outcome, Some(MutationOutcome::Unknown));
+    }
+
+    for body in [
+        r#"["ResourceNotFound"]"#,
+        r#"{"error":"ResourceNotFound","detail":"\uD800"}"#,
+        r#"{"error":"ResourceNotFound","detail":1e999}"#,
+        r#"{"error":"Other","error":"ResourceNotFound"}"#,
+    ] {
+        let mut reply = response(404, None);
+        reply.body = body.into();
+        let failure = failure(decide(intent(Operation::Activate), reply));
+        assert_eq!(failure.code, ErrorCode::RequestFailure);
+        assert_eq!(failure.mutation_outcome, Some(MutationOutcome::NotApplied));
+    }
+}
+
+#[test]
+fn projected_reply_accepts_escaped_fields_and_well_formed_extensions() {
+    let activation = granted_response(Operation::Activate)
+        .to_string()
+        .replace("TEST-KEY", r#"\u0054EST-KEY"#);
+    let mut reply = response(200, None);
+    reply.body = activation.replacen('{', r#"{"extension":{"flags":[true,null,-3,1.25]},"#, 1);
+    let ProviderReply::Activated { activation } =
+        complete(decide(intent(Operation::Activate), reply)).unwrap()
+    else {
+        panic!("Expected admitted activation evidence");
+    };
+    assert_eq!(activation.license_key.as_deref(), Some("TEST-KEY"));
+}
+
 #[test]
 fn untrusted_validation_failures_keep_only_the_saved_grants_bounded_grace() {
     let mut generic_missing = response(404, Some(json!({"detail": "Not Found"})));
