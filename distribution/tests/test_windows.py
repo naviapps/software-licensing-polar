@@ -124,6 +124,9 @@ class WindowsTests(unittest.TestCase):
                 "Cargo.toml": '[workspace]\n members = ["crates/ffi", "crates/provider"]\n',
                 "Cargo.lock": "version = 4\n",
                 "rust-toolchain.toml": '[toolchain]\nchannel = "1.99.1"\n',
+                "sdk-tooling.toml": (
+                    '[[native.artifacts]]\nid = "sdk"\nsymbol_prefix = "fixture_"\n'
+                ),
                 "crates/ffi/Cargo.toml": '[package]\nname = "fixture-ffi"\n',
                 "crates/ffi/module.modulemap": 'module Fixture { header "fixture.h" }\n',
                 "crates/ffi/include/fixture.h": "// header\n",
@@ -133,7 +136,7 @@ class WindowsTests(unittest.TestCase):
                 path = root / name
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text(source, encoding="utf-8")
-            native = load("ffi").FfiProduct(root, symbol_prefix="fixture_")
+            native = load("native_plan").ffi_product(root)
             artifacts = load("artifacts")
 
             provider = "crates/provider/src/transport.rs"
@@ -214,13 +217,16 @@ class WindowsTests(unittest.TestCase):
         self, host, compiler_host, *, change_support=False, native_aot=False, export_native=False
     ):
         with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
+            root = Path(directory).resolve()
             scratch = root / "t"
             scratch.mkdir()
             (root / "global.json").write_text(
                 '{"sdk":{"version":"10.0.403","rollForward":"disable"}}'
             )
             (root / "rust-toolchain.toml").write_text('[toolchain]\nchannel = "1.99.1"\n')
+            (root / "sdk-tooling.toml").write_text(
+                '[[native.artifacts]]\nid = "sdk"\nsymbol_prefix = "software_licensing_polar_"\n'
+            )
             shared = MagicMock()
             c_compiler = MagicMock()
             dotnet_tools = MagicMock()
@@ -238,19 +244,18 @@ class WindowsTests(unittest.TestCase):
             shared.MSVC_TARGETS = TARGETS
             shared.native_environment.return_value = (env, root / "msvc", dotnet)
 
-            def create_product(path, *, symbol_prefix, specification):
+            def create_product(path, *, symbol_prefix):
                 return SimpleNamespace(
                     root=path,
                     ffi=path / "crates/ffi",
                     version="0.1.0",
                     symbol_prefix=symbol_prefix,
-                    specification=specification,
                 )
 
             ffi.FfiProduct.side_effect = create_product
             core_plan = MagicMock()
             core_plan.ffi_product.side_effect = lambda path: create_product(
-                path, symbol_prefix="software_licensing_", specification="native.toml"
+                path, symbol_prefix="software_licensing_"
             )
             core_modules = {
                 "native_plan": core_plan,
@@ -259,13 +264,6 @@ class WindowsTests(unittest.TestCase):
                 "artifacts": MagicMock(),
                 "cargo": MagicMock(),
             }
-
-            def select_product(path, *, factory):
-                return factory(
-                    path,
-                    symbol_prefix="software_licensing_polar_",
-                    specification="sdk-tooling.toml",
-                )
 
             modules = dict(
                 windows=shared,
@@ -309,7 +307,6 @@ class WindowsTests(unittest.TestCase):
                 patch.object(windows.Path, "home", return_value=root / "developer"),
                 patch.object(windows, "load", side_effect=modules.__getitem__) as load_tooling,
                 patch.object(windows_delivery, "windows", shared),
-                patch.object(windows, "ffi_product", side_effect=select_product),
                 patch.object(
                     windows, "support_inputs", side_effect=[tool_inputs, final_tool_inputs]
                 ),
@@ -372,9 +369,7 @@ class WindowsTests(unittest.TestCase):
                     return
                 export.assert_not_called()
 
-            ffi.FfiProduct.assert_called_once_with(
-                root, symbol_prefix="software_licensing_polar_", specification="sdk-tooling.toml"
-            )
+            ffi.FfiProduct.assert_called_once_with(root, symbol_prefix="software_licensing_polar_")
             shared.native_environment.assert_called_once_with(
                 host, {RUNNER: "unsuitable-runner"}, target_architecture="x64"
             )

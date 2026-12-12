@@ -18,23 +18,16 @@ from distribution import verify_bindings as bindings
 
 
 class MacOSRuntimeTests(unittest.TestCase):
-    def test_bindings_follow_the_sdk_framework_declaration_in_both_manifest_layouts(self):
+    def test_bindings_follow_the_sdk_framework_declaration(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory).resolve()
-            for manifest, section in (
-                ("sdk-tooling.toml", "checks.rust_c.c"),
-                ("sdk-checks.toml", "rust_c.c"),
-            ):
-                with self.subTest(manifest=manifest):
-                    settings = root / manifest
-                    settings.write_text(
-                        f'[{section}]\nframework = "Renamed/CLicensing.framework"\n'
-                    )
-                    self.assertEqual(
-                        bindings.framework_binary(root, adapters.load),
-                        root / "Renamed/CLicensing.framework/CLicensing",
-                    )
-                    settings.unlink()
+            (root / "sdk-tooling.toml").write_text(
+                '[checks.rust_c.c]\nframework = "Renamed/CLicensing.framework"\n'
+            )
+            self.assertEqual(
+                bindings.framework_binary(root, adapters.load),
+                root / "Renamed/CLicensing.framework/CLicensing",
+            )
 
     def test_framework_verification_requires_the_library_selected_by_the_receipt(self):
         native = Mock(artifact=Path("Fixture.xcframework"), module="CFixture")
