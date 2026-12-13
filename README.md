@@ -190,4 +190,8 @@ before network access.
 ## License
 
 SoftwareLicensing Polar is available under the [MIT License](LICENSE).
-[ThirdParty](ThirdParty) contains upstream notices.
+[`ThirdParty/`](ThirdParty/) contains Rust runtime provenance and the inherited
+LicenseKit notice. SDK Tooling extracts registry dependency notices from verified
+Cargo archives during the build. The macOS framework includes the original
+notices in `Resources/ThirdPartyNotices.txt` and the Windows native build includes
+them in its `ThirdParty/` directory.

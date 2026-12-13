@@ -1,5 +1,5 @@
 [tooling]
-revision = "06a2220f26413f57a1487cfc9f25780420ecef84"
+revision = "f8913a4d543e86b43e8476f494c2524c36b3cd36"
 
 [[native.artifacts]]
 id = "sdk"
