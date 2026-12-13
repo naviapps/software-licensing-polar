@@ -24,7 +24,9 @@ abi_fixture = "crates/ffi/tests/c/abi.c"
 commands = [
   ["rustup", "target", "add", "aarch64-apple-darwin", "x86_64-apple-darwin"],
   ["cargo", "fetch", "--locked"],
-  ["make", "check-distribution"],
+  ["sdk-tooling", "python", "-m", "unittest", "discover", "-s", "distribution/tests"],
+  ["sdk-tooling", "xcframework", "--ensure"],
+  ["sdk-tooling", "rust-c-consumers", "--git-dependencies-from-lock"],
 ]
 
 [distribution.windows]

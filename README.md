@@ -46,7 +46,7 @@ stops local work and discards that evidence.
 Use the generated `software_licensing_polar.h` for [ABI 3](crates/ffi/src/lib.rs)
 from the same revision as the native library. On macOS, link
 `CSoftwareLicensingPolar.framework` from the XCFramework built by
-`make prepare-native`. On Windows, link the x64 import library and keep the
+`mise run prepare-native`. On Windows, link the x64 import library and keep the
 matching `software_licensing_polar.dll` available at runtime. The
 [C fixture](crates/ffi/tests/c/abi.c) demonstrates callback timing, ownership and
 cancellation with synthetic inputs.
@@ -118,9 +118,15 @@ administration belong to the merchant's operator workflow.
 
 ## Development
 
-The repository pins Rust in [rust-toolchain.toml](rust-toolchain.toml). For Rust
-changes, run `cargo fetch --locked` and `make check-source` from the repository
-root to check formatting, run Clippy and test the workspace with Cargo.
+The repository pins Rust in [rust-toolchain.toml](rust-toolchain.toml). Review
+[mise.toml](mise.toml) before trusting it. The source task checks formatting,
+runs Clippy and tests the workspace with Cargo.
+
+```sh
+mise trust mise.toml
+cargo fetch --locked
+mise run --skip-tools check-source
+```
 
 For the full macOS check, install the tools from [mise.toml](mise.toml) and
 prepare the framework:
@@ -130,20 +136,20 @@ mise trust mise.toml
 mise install
 mise exec -- rustup target add aarch64-apple-darwin x86_64-apple-darwin
 mise exec -- cargo fetch --locked
-mise exec -- make check
+mise run check
 ```
 
-`make check` runs the Rust checks and `check-bindings`, which runs lint and a C
+`mise run check` runs the Rust checks and `check-bindings`, which runs lint and a C
 fixture against the generated framework. Protocol tests use synthetic inputs and
 transport tests use loopback servers. The [SDK checks](.github/workflows/check.yml)
 also run Rust tests on Windows x64.
 
-`prepare-native` reuses a verified framework and otherwise builds it with pinned
-SDK Tooling. `mise exec -- make native` explicitly rebuilds the framework. The
-XCFramework and its receipt are local outputs under `Artifacts/`. The native
+`mise run prepare-native` reuses a verified framework and otherwise builds it with
+pinned SDK Tooling. `mise run sdk-tooling -- xcframework` rebuilds the framework.
+The XCFramework and its receipt are local outputs under `Artifacts/`. The native
 build uses the pinned `cbindgen` to generate the C header and module map, which
-the XCFramework includes. Run `mise exec -- make generate-header` to generate
-both files under `crates/ffi`.
+the XCFramework includes. Run `mise run sdk-tooling -- c-headers generate` to
+generate both files under `crates/ffi`.
 
 ## Distribution checks
 
@@ -153,12 +159,11 @@ verified copy of the framework. The standalone Rust consumer builds from
 separate Git mirrors of the exact SDK and SoftwareLicensing revisions.
 
 ```sh
-mise exec -- cargo fetch --locked
-mise exec -- make check-distribution
+mise run check-distribution
 ```
 
-For a focused edit-time check, run `mise exec -- make test-c` to verify the
-existing framework and exercise ownership and cancellation with the C ABI fixture.
+Run `mise run check-bindings` to prepare the framework, lint the SDK and exercise
+ownership and cancellation with the C ABI fixture.
 
 The Windows x64 distribution check runs Rust tests and a C executable against the
 verified Polar DLL. It checks the inherited notices against the pinned Core

@@ -7,5 +7,5 @@ Use main; parent owns commits, publication and VM lifecycle. Never operate real 
 Use Git commit revisions for SDK development. Create version tags and releases
 only when explicitly requested for distribution.
 
-Use `make check` for contributor changes. The public SDK Tooling revision in
-`mise.toml` supplies common lint and installed-consumer checks. Preserve the original third-party notices. Report local Rust tests, resolved Git consumer checks and hosted CI separately. Use GitHub-hosted CI.
+Use `mise run check` for contributor changes. The public SDK Tooling revision in
+`sdk-tooling.toml` supplies common lint and installed-consumer checks. Preserve the original third-party notices. Report local Rust tests, resolved Git consumer checks and hosted CI separately. Use GitHub-hosted CI.
