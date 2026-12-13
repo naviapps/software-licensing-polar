@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify the Polar C, Swift and standalone Rust consumers."""
+"""Verify the Polar C framework and the Swift dependency pin."""
 
 import argparse
 import json
@@ -13,10 +13,6 @@ from tempfile import TemporaryDirectory
 
 ROOT = Path(__file__).resolve().parents[1]
 CORE_URL = "https://github.com/naviapps/software-licensing.git"
-
-
-def run(*args, env, cwd=ROOT):
-    subprocess.run([str(a) for a in args], cwd=cwd, env=env, check=True)
 
 
 def locked_core_revision():
@@ -62,67 +58,6 @@ def verify_swift_core_pin(env):
             raise ValueError(f"{package / 'Package.swift'} must use the Cargo-locked core revision")
 
 
-def core_root(env, *, target=None):
-    metadata = json.loads(
-        subprocess.check_output(
-            [
-                "cargo",
-                "metadata",
-                "--locked",
-                "--offline",
-                "--format-version",
-                "1",
-                "--filter-platform",
-                target if target is not None else "host-tuple",
-            ],
-            cwd=ROOT,
-            env=env,
-            text=True,
-        )
-    )
-    manifests = [
-        Path(package["manifest_path"]).resolve()
-        for package in metadata["packages"]
-        if package["name"] == "software-licensing"
-    ]
-    if len(manifests) != 1:
-        raise ValueError("The resolved software-licensing source is ambiguous")
-    for directory in manifests[0].parents:
-        files = (directory / "Cargo.lock", directory / "sdk-tooling.toml")
-        if all(file.is_file() and not file.is_symlink() for file in files):
-            return directory
-    raise ValueError("Resolved SoftwareLicensing source has no SDK workspace")
-
-
-def locked_core_source(env, *, target=None):
-    revision = locked_core_revision()
-    source = core_root(env, target=target)
-    if (
-        subprocess.check_output(
-            ["git", "rev-parse", "HEAD"],
-            cwd=source,
-            env=dict(env, GIT_NO_REPLACE_OBJECTS="1"),
-            text=True,
-        ).strip()
-        != revision
-    ):
-        raise ValueError("Resolved SoftwareLicensing checkout differs from the pinned revision")
-    return source, revision
-
-
-def verify_installed_consumers(env, *, windows_x64=False):
-    from sdk_tooling.adapters import tooling_command
-    from sdk_tooling.vm_environment import source_manifest
-    from sdk_tooling.windows_delivery import TARGET
-
-    options = ["--language", "rust", "--windows-architecture", "x64"] if windows_x64 else []
-    if source_manifest(env) is None:
-        # Tooling checks the delivered commit in a fresh, isolated Git mirror.
-        source, _ = locked_core_source(env, target=TARGET if windows_x64 else None)
-        options.extend(("--git-dependency-source", f"{CORE_URL}={source}"))
-    run(*tooling_command("rust-c-consumers", *options, root=ROOT), cwd=ROOT, env=env)
-
-
 def framework_binary(root, load_tools):
     root = root.resolve(strict=True)
     settings = load_tools("manifest").read_section(root, "checks")["rust_c"]["c"]
@@ -151,19 +86,9 @@ def main():
         "--verify-native", action="store_true", help="Verify and exercise the macOS C framework"
     )
     mode.add_argument("--verify-swift-pin", action="store_true")
-    mode.add_argument(
-        "--verify-installed-consumers",
-        choices=("macos", "win-x64"),
-        help="Run independent consumers using the locked core Git delivery",
-    )
     args = parser.parse_args()
     if args.verify_swift_pin:
         verify_swift_core_pin(os.environ)
-        return
-    if args.verify_installed_consumers:
-        verify_installed_consumers(
-            os.environ, windows_x64=args.verify_installed_consumers == "win-x64"
-        )
         return
     if sys.platform != "darwin":
         raise SystemExit("Run the Windows distribution fixture on an existing worker for x64")

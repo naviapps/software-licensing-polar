@@ -32,7 +32,7 @@ test-consumer:
 	$(SDK_TOOLING) swift-consumer
 
 test-installed-consumers:
-	$(SDK_TOOLING) python -m distribution.verify_bindings --verify-installed-consumers macos
+	$(SDK_TOOLING) rust-c-consumers --git-dependencies-from-lock
 
 test-rust:
 	cargo test --workspace --locked --offline

@@ -230,12 +230,10 @@ mise exec -- cargo fetch --locked
 mise exec -- make test-installed-consumers
 ```
 
-The direct Rust consumer command also accepts a complete checkout or bundle of the
-pinned SoftwareLicensing repository:
+To run just the Rust consumer, use the same locked Git inputs:
 
 ```sh
-mise run sdk-tooling -- rust-c-consumers --language rust \
-  --git-dependency-source https://github.com/naviapps/software-licensing.git=/absolute/path/to/software-licensing
+mise run sdk-tooling -- rust-c-consumers --language rust --git-dependencies-from-lock
 ```
 
 Add `--windows-architecture x64` on Windows. The Rust fixture checks the resolved

@@ -31,11 +31,12 @@ class WindowsTests(unittest.TestCase):
         runner = "CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUNNER"
         msvc = {runner: "ambient runner", "LIB": "selected MSVC"}
         core = polar.ROOT / "resolved-core"
+        revision = "a" * 40
+        url = polar.bindings.CORE_URL
         with (
             patch.object(polar, "accept_x64", return_value="x64") as accept,
-            patch.object(
-                polar.bindings, "locked_core_source", return_value=(core, "a" * 40)
-            ) as resolve,
+            patch.object(polar.bindings, "locked_core_revision", return_value=revision),
+            patch.object(polar, "locked_git_checkouts", return_value={url: core}) as resolve,
             patch.object(polar, "verify_inherited_notices") as verify,
         ):
             polar.main([])
@@ -49,7 +50,12 @@ class WindowsTests(unittest.TestCase):
             self.assertEqual(environment, {"LIB": "selected MSVC"})
             self.assertEqual(msvc[runner], "ambient runner")
             options["validate_dependencies"](environment)
-            resolve.assert_called_once_with(environment, target=polar.TARGET)
+            resolve.assert_called_once_with(
+                polar.ROOT,
+                {"software-licensing": {"git": url, "rev": revision}},
+                target=polar.TARGET,
+                environment=environment,
+            )
             verify.assert_called_once_with(core)
 
     def test_export_requires_owned_evidence_directory(self):

@@ -1,13 +1,11 @@
 """Check the native framework and immutable Core source selection."""
 
-import json
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import Mock, patch
 
 from sdk_tooling import adapters
-from sdk_tooling.windows_delivery import TARGET
 
 from distribution import verify_bindings as bindings
 
@@ -35,102 +33,27 @@ class MacOSRuntimeTests(unittest.TestCase):
 
 
 class DependencySourceTests(unittest.TestCase):
-    def test_installed_consumers_keep_the_host_and_delivery_selections(self):
-        core = Path.cwd() / "cargo-checkout"
-        manifest = Path.cwd() / "source-manifest.json"
-        for windows_x64 in (False, True):
-            for captured in (False, True):
-                options = (
-                    ["--language", "rust", "--windows-architecture", "x64"] if windows_x64 else []
-                )
-                env = {"VM_RUNNER_SOURCE_MANIFEST": str(manifest)} if captured else {}
-                if not captured:
-                    options.extend(("--git-dependency-source", f"{bindings.CORE_URL}={core}"))
-                with (
-                    self.subTest(windows_x64=windows_x64, captured=captured),
-                    patch.object(
-                        bindings, "locked_core_source", return_value=(core, "a" * 40)
-                    ) as resolve,
-                    patch.object(
-                        adapters, "tooling_command", return_value=("tooling-launcher",)
-                    ) as command,
-                    patch.object(bindings, "run") as run,
-                ):
-                    bindings.verify_installed_consumers(env, windows_x64=windows_x64)
-                    if captured:
-                        resolve.assert_not_called()
-                    else:
-                        resolve.assert_called_once_with(env, target=TARGET if windows_x64 else None)
-                    command.assert_called_once_with(
-                        "rust-c-consumers", *options, root=bindings.ROOT
-                    )
-                    run.assert_called_once_with("tooling-launcher", cwd=bindings.ROOT, env=env)
-
-    def test_pinned_dependency_resolves_sdk_checkout_from_cargo_metadata(self):
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            vendor = root / "vendor"
-            vendor.mkdir()
-            (vendor / "Cargo.toml").write_text(
-                '[workspace.dependencies]\nsoftware-licensing = {git="https://example.invalid/core", rev="fixture"}\n'
-            )
-            core = root / "resolved-core"
-            manifest = core / "crates/core/Cargo.toml"
-            manifest.parent.mkdir(parents=True)
-            manifest.write_text('[package]\nname = "software-licensing"\n')
-            (core / "sdk-tooling.toml").write_text(
-                '[[native.artifacts]]\nid = "sdk"\nsymbol_prefix = "software_licensing_"\n'
-            )
-            (core / "Cargo.lock").write_text("version = 4\n")
-            metadata = {
-                "packages": [
-                    {
-                        "name": "software-licensing",
-                        "manifest_path": str(manifest),
-                    }
-                ]
-            }
-            with (
-                patch.object(bindings, "ROOT", vendor),
-                patch.object(
-                    bindings.subprocess, "check_output", return_value=json.dumps(metadata)
-                ) as command,
-            ):
-                self.assertEqual(bindings.core_root({}), core.resolve())
-                target = "x86_64-pc-windows-msvc"
-                self.assertEqual(bindings.core_root({}, target=target), core.resolve())
-            metadata_command = [
-                "cargo",
-                "metadata",
-                "--locked",
-                "--offline",
-                "--format-version",
-                "1",
-            ]
-            self.assertEqual(
-                command.call_args_list[0].args[0],
-                [*metadata_command, "--filter-platform", "host-tuple"],
-            )
-            self.assertEqual(
-                command.call_args_list[1].args[0], [*metadata_command, "--filter-platform", target]
-            )
-
-    def test_resolved_checkout_must_match_the_locked_core_revision(self):
+    def test_core_pin_requires_one_exact_cargo_lock_source(self):
         revision = "a" * 40
-        source = Path("cargo-checkout")
+        source = f"git+{bindings.CORE_URL}?rev={revision}#{revision}"
         with (
-            patch.object(bindings, "locked_core_revision", return_value=revision),
-            patch.object(bindings, "core_root", return_value=source),
-            patch.object(bindings.subprocess, "check_output", return_value="b" * 40) as git,
-            self.assertRaisesRegex(ValueError, "differs from the pinned revision"),
+            tempfile.TemporaryDirectory() as directory,
+            patch.object(bindings, "ROOT", Path(directory)),
         ):
-            bindings.locked_core_source({}, target=TARGET)
-        git.assert_called_once_with(
-            ["git", "rev-parse", "HEAD"],
-            cwd=source,
-            env={"GIT_NO_REPLACE_OBJECTS": "1"},
-            text=True,
-        )
+            root = bindings.ROOT
+            (root / "Cargo.toml").write_text(
+                "[workspace.dependencies]\n"
+                f'software-licensing = {{ git = "{bindings.CORE_URL}", rev = "{revision}" }}\n'
+            )
+            lock = root / "Cargo.lock"
+            entry = '[[package]]\nname = "software-licensing"\nsource = "{}"\n'
+            lock.write_text(entry.format(source))
+            self.assertEqual(bindings.locked_core_revision(), revision)
+            for sources in ((f"{source[:-1]}b",), (source, source)):
+                with self.subTest(sources=sources):
+                    lock.write_text("".join(entry.format(source) for source in sources))
+                    with self.assertRaisesRegex(ValueError, "one immutable SoftwareLicensing"):
+                        bindings.locked_core_revision()
 
 
 if __name__ == "__main__":

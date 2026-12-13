@@ -5,6 +5,7 @@ import argparse
 from pathlib import Path
 
 from sdk_tooling import vm_environment
+from sdk_tooling.cargo import locked_git_checkouts
 from sdk_tooling.manifest import read_section
 from sdk_tooling.windows_delivery import TARGET, accept_x64
 
@@ -40,8 +41,15 @@ def main(argv=None):
         parser.error("--export-native requires an owned artifact directory")
 
     def validate_dependencies(env):
-        core, revision = bindings.locked_core_source(env, target=TARGET)
-        verify_inherited_notices(core)
+        revision = bindings.locked_core_revision()
+        url = bindings.CORE_URL
+        sources = locked_git_checkouts(
+            ROOT,
+            {"software-licensing": {"git": url, "rev": revision}},
+            target=TARGET,
+            environment=env,
+        )
+        verify_inherited_notices(sources[url])
         print(f"Inherited LicenseKit notices match the locked Core {revision}.")
 
     fixture = read_section(ROOT, "checks")["rust_c"]["c"]["c_fixture"]

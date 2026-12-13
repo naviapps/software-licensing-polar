@@ -1,5 +1,5 @@
 [tooling]
-revision = "e4c1528c855df4268673e3ff0d0c840e0007c0a7"
+revision = "06a2220f26413f57a1487cfc9f25780420ecef84"
 
 [[native.artifacts]]
 id = "sdk"
@@ -41,10 +41,11 @@ commands = [
   ],
   [
     "sdk-tooling",
-    "python",
-    "-m",
-    "distribution.verify_bindings",
-    "--verify-installed-consumers",
-    "win-x64",
+    "rust-c-consumers",
+    "--language",
+    "rust",
+    "--windows-architecture",
+    "x64",
+    "--git-dependencies-from-lock",
   ],
 ]
