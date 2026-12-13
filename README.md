@@ -89,12 +89,13 @@ stops local work and discards that evidence.
 
 ## C
 
-Use the [ABI 3 header](crates/ffi/include/software_licensing_polar.h) from the
-same revision as the native library. On macOS, link `CSoftwareLicensingPolar.framework`
-from the XCFramework built by `make prepare-native`. On Windows, link the x64
-import library and keep the matching `software_licensing_polar.dll` available at
-runtime. The [C fixture](crates/ffi/tests/c/abi.c) demonstrates callback timing,
-ownership and cancellation with synthetic inputs.
+Use the generated `software_licensing_polar.h` for [ABI 3](crates/ffi/src/lib.rs)
+from the same revision as the native library. On macOS, link
+`CSoftwareLicensingPolar.framework` from the XCFramework built by
+`make prepare-native`. On Windows, link the x64 import library and keep the
+matching `software_licensing_polar.dll` available at runtime. The
+[C fixture](crates/ffi/tests/c/abi.c) demonstrates callback timing, ownership and
+cancellation with synthetic inputs.
 
 ## Protocol and security contract
 
