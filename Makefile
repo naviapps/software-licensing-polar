@@ -1,13 +1,15 @@
 SDK_TOOLING ?= mise run sdk-tooling --
 .DEFAULT_GOAL := check
-.PHONY: check check-source check-distribution native prepare-native native-verify check-header generate-header lint test test-rust test-distribution-tools test-c test-consumer test-installed-consumers format clean
+.PHONY: check check-source check-distribution check-core-pin native prepare-native native-verify check-header generate-header lint test test-rust test-distribution-tools test-c test-consumer test-installed-consumers format clean
 
 check: check-source test test-consumer
 
 check-source: lint check-header test-rust
 
-check-distribution: test-distribution-tools test-c
-	python3 -B -m distribution.verify_bindings --verify-swift-pin
+check-distribution: test-distribution-tools check-core-pin test-installed-consumers
+
+check-core-pin:
+	python3 -B -m distribution.core_pin
 
 native:
 	$(SDK_TOOLING) xcframework
@@ -43,8 +45,8 @@ check-header:
 native-verify:
 	$(SDK_TOOLING) xcframework --verify
 
-test-c: check-header
-	$(SDK_TOOLING) python -m distribution.verify_bindings --verify-native
+test-c: native-verify
+	$(SDK_TOOLING) check-binding c
 
 test-distribution-tools:
 	$(SDK_TOOLING) python -m unittest discover -s distribution/tests -v

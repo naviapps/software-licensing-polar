@@ -21,12 +21,15 @@ framework = "Artifacts/CSoftwareLicensingPolar.xcframework/macos-arm64_x86_64/CS
 header = "software_licensing_polar.h"
 c_fixture = "crates/ffi/tests/c/abi.c"
 
+[checks.bindings]
+abi_fixture = "crates/ffi/tests/c/abi.c"
+
 [distribution.macos]
 commands = [
   ["rustup", "target", "add", "aarch64-apple-darwin", "x86_64-apple-darwin"],
   ["cargo", "fetch", "--locked"],
   ["sdk-tooling", "xcframework", "--ensure"],
-  ["make", "check-distribution", "test-installed-consumers"],
+  ["make", "check-distribution"],
 ]
 
 [distribution.windows]

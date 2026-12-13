@@ -32,10 +32,10 @@ class WindowsTests(unittest.TestCase):
         msvc = {runner: "ambient runner", "LIB": "selected MSVC"}
         core = polar.ROOT / "resolved-core"
         revision = "a" * 40
-        url = polar.bindings.CORE_URL
+        url = polar.core_pin.CORE_URL
         with (
             patch.object(polar, "accept_x64", return_value="x64") as accept,
-            patch.object(polar.bindings, "locked_core_revision", return_value=revision),
+            patch.object(polar.core_pin, "locked_core_revision", return_value=revision),
             patch.object(polar, "locked_git_checkouts", return_value={url: core}) as resolve,
             patch.object(polar, "verify_inherited_notices") as verify,
         ):

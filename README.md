@@ -196,10 +196,19 @@ On macOS these build and verify the XCFramework with an independent SwiftPM
 consumer. Earlier managed releases are documented in the
 [archived .NET package guide](https://github.com/naviapps/software-licensing-polar/blob/d65c91b8fb9bca7acf32ed96f315af097db4e80c/bindings/dotnet/README.md).
 
-On macOS, `mise exec -- make check-distribution` verifies the built framework,
-the C bindings, distribution drivers and Swift/Rust dependency pins. Use
-`mise exec -- make test-c` to check ownership and cancellation against the
-existing framework on the compiler's default target.
+On macOS, run the distribution checks from a clean, committed checkout with
+the locked dependencies fetched and the framework prepared. The SDK's C ABI
+fixture uses a verified copy of the framework. The standalone Rust consumer
+verifies the locked Core checkout in a separate mirror.
+
+```sh
+mise exec -- cargo fetch --locked
+mise exec -- make prepare-native
+mise exec -- make check-distribution
+```
+
+For a focused edit-time check, run `mise exec -- make test-c` to verify the
+existing framework and exercise ownership and cancellation with the C ABI fixture.
 
 The Windows x64 distribution check runs Rust tests and a C executable against the
 verified Polar DLL. It checks the inherited notices against the pinned Core
@@ -221,14 +230,6 @@ If Cargo reports that a dependency checkout path is too long, set `CARGO_HOME`
 to a short writable path before running the driver. Cargo checks out the pinned
 core's macOS framework even on Windows. Use short writable `TEMP` and `TMP`
 paths if the long path belongs to the temporary build or independent consumer.
-
-From a clean, committed macOS checkout, run the independent Rust and C checks.
-They use the locked core Git checkout from Cargo and verify it in a separate mirror:
-
-```sh
-mise exec -- cargo fetch --locked
-mise exec -- make test-installed-consumers
-```
 
 To run just the Rust consumer, use the same locked Git inputs:
 

@@ -9,7 +9,7 @@ from sdk_tooling.cargo import locked_git_checkouts
 from sdk_tooling.manifest import read_section
 from sdk_tooling.windows_delivery import TARGET, accept_x64
 
-from distribution import verify_bindings as bindings
+from distribution import core_pin
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -41,8 +41,8 @@ def main(argv=None):
         parser.error("--export-native requires an owned artifact directory")
 
     def validate_dependencies(env):
-        revision = bindings.locked_core_revision()
-        url = bindings.CORE_URL
+        revision = core_pin.locked_core_revision()
+        url = core_pin.CORE_URL
         sources = locked_git_checkouts(
             ROOT,
             {"software-licensing": {"git": url, "rev": revision}},
