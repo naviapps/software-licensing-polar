@@ -1,61 +1,15 @@
 # SoftwareLicensing Polar
 
-A provider for Polar's public customer-portal license API with Rust, Swift and
-C interfaces. The Rust implementation uses
+A provider for Polar's public customer-portal license API with Rust and C
+interfaces. The Rust implementation uses
 [SoftwareLicensing](https://github.com/naviapps/software-licensing) types for activation,
 validation, deactivation and failures. SoftwareLicensing owns license state, offline
 grace and recovery. The host owns secure storage, commercial policy and the choice
 of provider.
 
-## Swift
-
-Use Swift 6.3 or later on macOS 26 or later. Clone this repository, check out the
-Polar revision you want, and follow [Development](#development) through
-`make prepare-native`. This builds the universal framework for Apple Silicon
-and Intel. Find the matching SoftwareLicensing revision in that Polar
-checkout's `Package.swift`.
-
-Create a `PolarConsumer` directory beside the Polar checkout and save the
-following as `Package.swift`.
-
-```swift
-// swift-tools-version: 6.3
-import PackageDescription
-
-let package = Package(
-  name: "PolarConsumer",
-  platforms: [.macOS(.v26)],
-  dependencies: [
-    .package(name: "software-licensing-polar", path: "../software-licensing-polar"),
-    .package(
-      url: "https://github.com/naviapps/software-licensing.git",
-      revision: "<core-commit-used-by-polar>"),
-  ],
-  targets: [
-    .executableTarget(
-      name: "PolarConsumer",
-      dependencies: [
-        .product(name: "SoftwareLicensingPolar", package: "software-licensing-polar"),
-        .product(name: "SoftwareLicensing", package: "software-licensing"),
-      ])
-  ]
-)
-```
-
-Save the [standalone Swift consumer](fixtures/consumers/swift/Sources/PolarConsumer/Consumer.swift)
-from the selected revision to `Sources/PolarConsumer/Consumer.swift`, then run
-`swift run PolarConsumer`. The consumer checks cancellation and storage recovery
-using synthetic inputs without contacting Polar.
-
-For Git installation of the previously bundled XCFramework, pin Polar to
-[`fbc910a3100afb7963e1eae5f8496879fc653d6f`](https://github.com/naviapps/software-licensing-polar/tree/fbc910a3100afb7963e1eae5f8496879fc653d6f#swift).
-
-In your app, pass the configured `PolarLicenseProvider` to `try LicenseManager(...)`.
-Configure a separate secure storage namespace for each environment. Keep the core
-bindings and native artifacts at matching revisions. `LicenseError.Code.incompatibleABIVersion`
-identifies a native ABI mismatch. `unsupportedVersion` identifies a saved-record
-version the core cannot read. Use `LicenseRefreshOutcome` when handling refresh and
-release decisions.
+Earlier bindings remain available at the pinned revisions for the
+[Swift package](https://github.com/naviapps/software-licensing-polar/blob/f45107ecf21f74b775786e1f1f0c2d9c95925ceb/README.md#swift)
+and [.NET library](https://github.com/naviapps/software-licensing-polar/blob/d65c91b8fb9bca7acf32ed96f315af097db4e80c/bindings/dotnet/README.md).
 
 ## Rust
 
@@ -173,37 +127,30 @@ mise trust mise.toml
 mise install
 mise exec -- rustup target add aarch64-apple-darwin x86_64-apple-darwin
 mise exec -- cargo fetch --locked
-mise exec -- make prepare-native
 mise exec -- make check
 ```
 
-`make check` runs lint, Clippy, C header verification, Rust and Swift tests,
-and the standalone Swift consumer. Protocol tests use synthetic inputs and
-transport tests use loopback servers. The [SDK checks](.github/workflows/check.yml)
-run Swift tests on macOS 26 and Rust tests on Windows x64.
+`make check` runs lint, Clippy, Rust tests and a C fixture against the generated
+framework. Protocol tests use synthetic inputs and transport tests use loopback
+servers. The [SDK checks](.github/workflows/check.yml) also run Rust tests on
+Windows x64.
 
 `prepare-native` reuses a verified framework and otherwise builds it with pinned
 SDK Tooling. `mise exec -- make native` explicitly rebuilds the framework. The
 XCFramework and its receipt are local outputs under `Artifacts/`. The native
-build uses the pinned `cbindgen` to generate the C header and module map. Run
-`mise exec -- make generate-header` to generate both files under `crates/ffi`.
-SwiftPM consumers use the copies included in the XCFramework.
+build uses the pinned `cbindgen` to generate the C header and module map, which
+the XCFramework includes. Run `mise exec -- make generate-header` to generate
+both files under `crates/ffi`.
 
 ## Distribution checks
 
 [`sdk-tooling.toml`](sdk-tooling.toml) declares the hosted distribution checks.
-On macOS these build and verify the XCFramework with an independent SwiftPM
-consumer. Earlier managed releases are documented in the
-[archived .NET package guide](https://github.com/naviapps/software-licensing-polar/blob/d65c91b8fb9bca7acf32ed96f315af097db4e80c/bindings/dotnet/README.md).
-
-On macOS, run the distribution checks from a clean, committed checkout with
-the locked dependencies fetched and the framework prepared. The SDK's C ABI
-fixture uses a verified copy of the framework. The standalone Rust consumer
-verifies the locked Core checkout in a separate mirror.
+On macOS, run them from a clean, committed checkout. The C fixture links a
+verified copy of the framework. The standalone Rust consumer builds from
+separate Git mirrors of the exact SDK and SoftwareLicensing revisions.
 
 ```sh
 mise exec -- cargo fetch --locked
-mise exec -- make prepare-native
 mise exec -- make check-distribution
 ```
 
@@ -227,8 +174,7 @@ mise run sdk-tooling -- windows -m distribution.verify_windows
 Windows ARM64 runs the x64 fixtures under emulation.
 
 If Cargo reports that a dependency checkout path is too long, set `CARGO_HOME`
-to a short writable path before running the driver. Cargo checks out the pinned
-core's macOS framework even on Windows. Use short writable `TEMP` and `TMP`
+to a short writable path before running the driver. Use short writable `TEMP` and `TMP`
 paths if the long path belongs to the temporary build or independent consumer.
 
 To run just the Rust consumer, use the same locked Git inputs:

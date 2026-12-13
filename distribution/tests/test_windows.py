@@ -1,6 +1,7 @@
 """Portable tests for Polar's Windows acceptance requirements."""
 
 import tempfile
+import tomllib
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -31,12 +32,11 @@ class WindowsTests(unittest.TestCase):
         runner = "CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUNNER"
         msvc = {runner: "ambient runner", "LIB": "selected MSVC"}
         core = polar.ROOT / "resolved-core"
-        revision = "a" * 40
-        url = polar.core_pin.CORE_URL
+        manifest = tomllib.loads((polar.ROOT / "Cargo.toml").read_text(encoding="utf-8"))
+        pin = manifest["workspace"]["dependencies"]["software-licensing"]
         with (
             patch.object(polar, "accept_x64", return_value="x64") as accept,
-            patch.object(polar.core_pin, "locked_core_revision", return_value=revision),
-            patch.object(polar, "locked_git_checkouts", return_value={url: core}) as resolve,
+            patch.object(polar, "locked_git_checkouts", return_value={pin["git"]: core}) as resolve,
             patch.object(polar, "verify_inherited_notices") as verify,
         ):
             polar.main([])
@@ -52,7 +52,7 @@ class WindowsTests(unittest.TestCase):
             options["validate_dependencies"](environment)
             resolve.assert_called_once_with(
                 polar.ROOT,
-                {"software-licensing": {"git": url, "rev": revision}},
+                {"software-licensing": pin},
                 target=polar.TARGET,
                 environment=environment,
             )

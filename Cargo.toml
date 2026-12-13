@@ -13,7 +13,7 @@ rust-version = "1.99"
 
 # The installed-consumer check reads this shared type dependency from the workspace.
 [workspace.dependencies]
-software-licensing = { git = "https://github.com/naviapps/software-licensing.git", rev = "992b4cdf0042ac87a3aea1b0b886496bd3558152" }
+software-licensing = { git = "https://github.com/naviapps/software-licensing.git", rev = "5e1f36c1c6ceaf37de20c174d60a6f6f75d63d17" }
 
 [profile.release]
 lto = "thin"

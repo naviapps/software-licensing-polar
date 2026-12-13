@@ -1,15 +1,12 @@
 SDK_TOOLING ?= mise run sdk-tooling --
 .DEFAULT_GOAL := check
-.PHONY: check check-source check-distribution check-core-pin native prepare-native native-verify check-header generate-header lint test test-rust test-distribution-tools test-c test-consumer test-installed-consumers format clean
+.PHONY: check check-source check-distribution native prepare-native native-verify check-header generate-header lint test-rust test-distribution-tools test-c test-installed-consumers format clean
 
-check: check-source test test-consumer
+check: check-source
 
-check-source: lint check-header test-rust
+check-source: lint test-rust test-c
 
-check-distribution: test-distribution-tools check-core-pin test-installed-consumers
-
-check-core-pin:
-	python3 -B -m distribution.core_pin
+check-distribution: test-distribution-tools test-installed-consumers
 
 native:
 	$(SDK_TOOLING) xcframework
@@ -27,13 +24,7 @@ lint:
 format:
 	$(SDK_TOOLING) quality format
 
-test:
-	swift test -Xswiftc -warnings-as-errors
-
-test-consumer:
-	$(SDK_TOOLING) swift-consumer
-
-test-installed-consumers:
+test-installed-consumers: prepare-native
 	$(SDK_TOOLING) rust-c-consumers --git-dependencies-from-lock
 
 test-rust:
@@ -45,11 +36,11 @@ check-header:
 native-verify:
 	$(SDK_TOOLING) xcframework --verify
 
-test-c: native-verify
+test-c: prepare-native
 	$(SDK_TOOLING) check-binding c
 
 test-distribution-tools:
 	$(SDK_TOOLING) python -m unittest discover -s distribution/tests -v
 
 clean:
-	$(SDK_TOOLING) clean target .build .native-build build fixtures/consumers/swift/.build
+	$(SDK_TOOLING) clean target .native-build build Artifacts

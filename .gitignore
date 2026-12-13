@@ -1,14 +1,10 @@
-/.swiftlint/RemoteConfigCache/
 /target/
 .build/
 /.native-build/
 /Artifacts/
 /build/
 /.swiftpm/
-/bindings/dotnet/**/bin/
-/bindings/dotnet/**/obj/
 **/__pycache__/
-/bindings/dotnet/runtimes/
 /crates/ffi/include/software_licensing_polar.h
 /crates/ffi/module.modulemap
 .DS_Store

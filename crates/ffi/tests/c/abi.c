@@ -131,20 +131,38 @@ int main(void) {
     software_licensing_polar_operation_destroy(operation);
     expect_failure(result, "invalidLicenseKey", "notApplied");
     close_completion(&callback);
-    // Invalid intent still returns an operation and exactly one owned completion.
-    // Destroy immediately: context remains alive through that later callback.
-    for (unsigned i = 0; i < 64; ++i) {
-        SoftwareLicensingPolarProvider *current = provider();
-        initialize(&callback);
-        const uint8_t invalid[] = {0xff};
-        operation = software_licensing_polar_operation_start(current, invalid, sizeof invalid,
-                                                             &callback, complete);
-        assert(operation != NULL);
-        software_licensing_polar_operation_cancel(operation);
-        software_licensing_polar_operation_destroy(operation);
-        software_licensing_polar_provider_destroy(current);
-        expect_failure(wait_result(&callback), "invalidData", NULL);
-        close_completion(&callback);
+    // A shared provider can complete several operations without mixing callback contexts.
+    enum { callback_count = 64 };
+    Completion callbacks[callback_count];
+    SoftwareLicensingPolarOperation *operations[callback_count];
+    SoftwareLicensingPolarProvider *shared = provider();
+    const uint8_t invalid[] = {0xff};
+    for (unsigned i = 0; i < callback_count; ++i) {
+        initialize(&callbacks[i]);
+        if (i % 2 == 0) {
+            operation = software_licensing_polar_operation_start(
+                shared, invalid, sizeof invalid, &callbacks[i], complete);
+            assert(operation != NULL);
+            // The callback context remains alive after cancellation and early destruction.
+            software_licensing_polar_operation_cancel(operation);
+            software_licensing_polar_operation_destroy(operation);
+            operations[i] = NULL;
+        } else {
+            operations[i] = software_licensing_polar_operation_start(
+                shared, (const uint8_t *)empty_key, strlen(empty_key), &callbacks[i], complete);
+            assert(operations[i] != NULL);
+        }
+    }
+    software_licensing_polar_provider_destroy(shared);
+    for (unsigned i = 0; i < callback_count; ++i) {
+        result = wait_result(&callbacks[i]);
+        if (operations[i] == NULL) {
+            expect_failure(result, "invalidData", NULL);
+        } else {
+            expect_failure(result, "invalidLicenseKey", "notApplied");
+            software_licensing_polar_operation_destroy(operations[i]);
+        }
+        close_completion(&callbacks[i]);
     }
     puts("C provider/operation/result ownership and invalid-input completion passed; no License "
          "API calls.");

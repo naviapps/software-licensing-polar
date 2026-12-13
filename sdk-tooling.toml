@@ -6,10 +6,6 @@ id = "sdk"
 symbol_prefix = "software_licensing_polar_"
 minimum_macos = "26.0"
 
-[checks.swift]
-executable = "PolarConsumer"
-inputs = ["Package.swift", "Sources", "Artifacts", "ThirdParty", "LICENSE"]
-
 [checks.rust_c]
 git_url = "https://github.com/naviapps/software-licensing-polar.git"
 rust_packages = ["software-licensing-polar"]
@@ -28,7 +24,6 @@ abi_fixture = "crates/ffi/tests/c/abi.c"
 commands = [
   ["rustup", "target", "add", "aarch64-apple-darwin", "x86_64-apple-darwin"],
   ["cargo", "fetch", "--locked"],
-  ["sdk-tooling", "xcframework", "--ensure"],
   ["make", "check-distribution"],
 ]
 

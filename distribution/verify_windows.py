@@ -2,14 +2,13 @@
 """Build and exercise the native Windows x64 Polar SDK on an owned worker."""
 
 import argparse
+import tomllib
 from pathlib import Path
 
 from sdk_tooling import vm_environment
 from sdk_tooling.cargo import locked_git_checkouts
 from sdk_tooling.manifest import read_section
 from sdk_tooling.windows_delivery import TARGET, accept_x64
-
-from distribution import core_pin
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -41,16 +40,16 @@ def main(argv=None):
         parser.error("--export-native requires an owned artifact directory")
 
     def validate_dependencies(env):
-        revision = core_pin.locked_core_revision()
-        url = core_pin.CORE_URL
+        manifest = tomllib.loads((ROOT / "Cargo.toml").read_text(encoding="utf-8"))
+        pin = manifest["workspace"]["dependencies"]["software-licensing"]
         sources = locked_git_checkouts(
             ROOT,
-            {"software-licensing": {"git": url, "rev": revision}},
+            {"software-licensing": pin},
             target=TARGET,
             environment=env,
         )
-        verify_inherited_notices(sources[url])
-        print(f"Inherited LicenseKit notices match the locked Core {revision}.")
+        verify_inherited_notices(sources[pin["git"]])
+        print(f"Inherited LicenseKit notices match the locked Core {pin['rev']}.")
 
     fixture = read_section(ROOT, "checks")["rust_c"]["c"]["c_fixture"]
     host = accept_x64(
