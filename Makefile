@@ -1,10 +1,13 @@
 SDK_TOOLING ?= mise run sdk-tooling --
 .DEFAULT_GOAL := check
-.PHONY: check check-source check-distribution native prepare-native native-verify check-header generate-header lint test-rust test-distribution-tools test-c test-installed-consumers format clean
+.PHONY: check check-source check-bindings check-distribution native prepare-native native-verify check-header generate-header lint lint-rust test-rust test-distribution-tools test-c test-installed-consumers format clean
 
-check: check-source
+check: check-source check-bindings
 
-check-source: lint test-rust test-c
+check-source: lint-rust test-rust
+	cargo fmt --all -- --check
+
+check-bindings: lint test-c
 
 check-distribution: test-distribution-tools test-installed-consumers
 
@@ -17,8 +20,10 @@ prepare-native:
 generate-header:
 	$(SDK_TOOLING) c-headers generate
 
-lint:
+lint: lint-rust
 	$(SDK_TOOLING) quality check
+
+lint-rust:
 	cargo clippy --workspace --all-targets --locked --offline -- -D warnings
 
 format:

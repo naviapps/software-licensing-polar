@@ -118,9 +118,12 @@ administration belong to the merchant's operator workflow.
 
 ## Development
 
-The repository pins Rust in [rust-toolchain.toml](rust-toolchain.toml). Install
-the tools from [mise.toml](mise.toml), fetch the locked dependencies, and prepare
-the framework on macOS:
+The repository pins Rust in [rust-toolchain.toml](rust-toolchain.toml). For Rust
+changes, run `cargo fetch --locked` and `make check-source` from the repository
+root to check formatting, run Clippy and test the workspace with Cargo.
+
+For the full macOS check, install the tools from [mise.toml](mise.toml) and
+prepare the framework:
 
 ```sh
 mise trust mise.toml
@@ -130,10 +133,10 @@ mise exec -- cargo fetch --locked
 mise exec -- make check
 ```
 
-`make check` runs lint, Clippy, Rust tests and a C fixture against the generated
-framework. Protocol tests use synthetic inputs and transport tests use loopback
-servers. The [SDK checks](.github/workflows/check.yml) also run Rust tests on
-Windows x64.
+`make check` runs the Rust checks and `check-bindings`, which runs lint and a C
+fixture against the generated framework. Protocol tests use synthetic inputs and
+transport tests use loopback servers. The [SDK checks](.github/workflows/check.yml)
+also run Rust tests on Windows x64.
 
 `prepare-native` reuses a verified framework and otherwise builds it with pinned
 SDK Tooling. `mise exec -- make native` explicitly rebuilds the framework. The
