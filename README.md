@@ -7,10 +7,6 @@ validation, deactivation and failures. SoftwareLicensing owns license state, off
 grace and recovery. The host owns secure storage, commercial policy and the choice
 of provider.
 
-Earlier bindings remain available at the pinned revisions for the
-[Swift package](https://github.com/naviapps/software-licensing-polar/blob/f45107ecf21f74b775786e1f1f0c2d9c95925ceb/README.md#swift)
-and [.NET library](https://github.com/naviapps/software-licensing-polar/blob/d65c91b8fb9bca7acf32ed96f315af097db4e80c/bindings/dotnet/README.md).
-
 ## Rust
 
 Use Rust 1.99 or later. Depend on this Git repository at an exact published
