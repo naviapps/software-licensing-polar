@@ -24,12 +24,6 @@ def verify_inherited_notices(core):
                 raise ValueError("Polar inherited LicenseKit notice differs from SoftwareLicensing")
 
 
-def configure_environment(environment):
-    env = dict(environment)
-    env.pop("CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUNNER", None)
-    return env
-
-
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument(
@@ -56,7 +50,6 @@ def main(argv=None):
         ROOT,
         c_fixture=fixture,
         c_flags=("/MT",),
-        configure_environment=configure_environment,
         validate_dependencies=validate_dependencies,
         receipt_name="polar-windows.json" if args.export_native else None,
     )

@@ -29,8 +29,7 @@ class WindowsTests(unittest.TestCase):
                     polar.verify_inherited_notices(core)
 
     def test_windows_gate_validates_locked_core_from_selected_msvc_environment(self):
-        runner = "CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUNNER"
-        msvc = {runner: "ambient runner", "LIB": "selected MSVC"}
+        environment = {"LIB": "selected MSVC"}
         core = polar.ROOT / "resolved-core"
         manifest = tomllib.loads((polar.ROOT / "Cargo.toml").read_text(encoding="utf-8"))
         pin = manifest["workspace"]["dependencies"]["software-licensing"]
@@ -46,9 +45,6 @@ class WindowsTests(unittest.TestCase):
             self.assertEqual(options["c_flags"], ("/MT",))
             self.assertIsNone(options["receipt_name"])
             self.assertTrue(options.get("workspace_checks", True))
-            environment = options["configure_environment"](msvc)
-            self.assertEqual(environment, {"LIB": "selected MSVC"})
-            self.assertEqual(msvc[runner], "ambient runner")
             options["validate_dependencies"](environment)
             resolve.assert_called_once_with(
                 polar.ROOT,
