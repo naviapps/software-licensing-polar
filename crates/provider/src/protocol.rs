@@ -82,6 +82,24 @@ pub struct PolarLicenseConfig {
     pub operation_timeout_seconds: f64,
 }
 impl PolarLicenseConfig {
+    /// Apply the provider's standard retry and timeout policy to the supplied scope.
+    pub fn new(
+        environment: Environment,
+        activation_instance_name: impl Into<String>,
+        license_scope: LicenseScope,
+    ) -> Self {
+        Self {
+            activation_instance_name: activation_instance_name.into(),
+            license_scope,
+            environment,
+            maximum_request_attempts: attempts(),
+            base_retry_delay: delay(),
+            maximum_retry_delay: maximum_delay(),
+            request_timeout_seconds: request_timeout(),
+            operation_timeout_seconds: operation_timeout(),
+        }
+    }
+
     pub fn validated(&self) -> Result<(), Failure> {
         self.validated_instance_name().map(|_| ())
     }
@@ -142,8 +160,6 @@ fn bad_response() -> Failure {
 }
 
 /// Credential-bearing intent; intentionally does not implement Debug.
-#[derive(Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Intent {
     pub operation: Operation,
     pub license_key: Option<String>,

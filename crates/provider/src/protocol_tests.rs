@@ -36,7 +36,7 @@ fn complete(decision: Decision) -> Result<ProviderReply, Failure> {
     }
 }
 fn failure(decision: Decision) -> Failure {
-    complete(decision).err().expect("Expected failure")
+    complete(decision).expect_err("Expected failure")
 }
 fn session_reply(decision: Decision) -> ProviderReply {
     complete(decision).unwrap_or_else(|failure| ProviderReply::Failed { failure })

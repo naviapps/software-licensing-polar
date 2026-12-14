@@ -1,4 +1,4 @@
-use crate::{Intent, PolarLicenseConfig};
+use crate::{Environment, Intent, LicenseScope, PolarLicenseConfig};
 use serde_json::{Value, json};
 use software_licensing::{Activation, Command, Effect, Operation, Policy, Record, Reply, Session};
 use std::sync::Arc;
@@ -11,12 +11,14 @@ pub const CREATED: f64 = 1_700_000_000.0;
 const LICENSE: &str = "33333333-3333-4333-8333-333333333333";
 
 pub fn config() -> PolarLicenseConfig {
-    serde_json::from_value(json!({
-        "environment": "sandbox",
-        "activationInstanceName": "Fixture",
-        "licenseScope": { "organizationId": ORGANIZATION, "benefitIds": [BENEFIT] },
-    }))
-    .unwrap()
+    PolarLicenseConfig::new(
+        Environment::Sandbox,
+        "Fixture",
+        LicenseScope {
+            organization_id: ORGANIZATION.into(),
+            benefit_ids: vec![BENEFIT.into()],
+        },
+    )
 }
 
 pub fn activation() -> Activation {

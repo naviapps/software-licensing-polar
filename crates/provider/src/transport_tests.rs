@@ -1382,7 +1382,7 @@ async fn typed_rejections_require_api_version_and_never_report_deactivation_succ
 }
 
 #[tokio::test]
-async fn saved_activation_wire_rejections_precede_transport() {
+async fn saved_activation_rejections_precede_transport() {
     let mut fixture = Fixture::new(vec![
         Response::success_for(Operation::Validate),
         Response::success_for(Operation::Deactivate),
@@ -1422,9 +1422,11 @@ async fn saved_activation_wire_rejections_precede_transport() {
         let mut saved = serde_json::to_value(activation()).unwrap();
         saved[field] = value;
         for operation in [Operation::Validate, Operation::Deactivate] {
-            let payload = json!({"operation": operation, "activation": saved});
-            let intent: Intent =
-                software_licensing::decode(&serde_json::to_vec(&payload).unwrap()).unwrap();
+            let intent = Intent {
+                operation,
+                license_key: None,
+                activation: Some(serde_json::from_value(saved.clone()).unwrap()),
+            };
             assert_eq!(
                 failure(provider.execute(intent).await),
                 Failure {
@@ -1458,7 +1460,7 @@ async fn saved_activation_wire_rejections_precede_transport() {
 }
 
 #[tokio::test]
-async fn unusable_wire_keys_are_rejected_before_any_transport() {
+async fn unusable_keys_are_rejected_before_any_transport() {
     let fixture = Fixture::new(vec![]).await;
     let provider = fixture.provider(config());
     let expected = Failure {
@@ -1466,18 +1468,16 @@ async fn unusable_wire_keys_are_rejected_before_any_transport() {
         ..Failure::new(ErrorCode::InvalidLicenseKey)
     };
     for (description, key) in [
-        ("omitted", None),
-        ("null", Some(Value::Null)),
-        ("empty", Some(json!(""))),
-        ("whitespace", Some(json!(" \t\r\n"))),
-        ("oversized", Some(json!("x".repeat(4097)))),
+        ("missing", None),
+        ("empty", Some(String::new())),
+        ("whitespace", Some(" \t\r\n".into())),
+        ("oversized", Some("x".repeat(4097))),
     ] {
-        let mut payload = json!({"operation": "activate"});
-        if let Some(key) = key {
-            payload["licenseKey"] = key;
-        }
-        let bytes = serde_json::to_vec(&payload).unwrap();
-        let intent: Intent = software_licensing::decode(&bytes).unwrap();
+        let intent = Intent {
+            operation: Operation::Activate,
+            license_key: key,
+            activation: None,
+        };
         assert_eq!(
             failure(provider.execute(intent).await),
             expected,

@@ -1,23 +1,47 @@
 use serde_json::{Value, json};
-use software_licensing::{Activation, ErrorCode, Failure, ProviderReply, Validation};
-use software_licensing_polar::{Intent, LicenseScope, PolarLicenseConfig, PolarLicenseProvider};
+use software_licensing::{Activation, ErrorCode, Failure, Operation, ProviderReply, Validation};
+use software_licensing_polar::{
+    Environment, Intent, LicenseScope, PolarLicenseConfig, PolarLicenseProvider,
+};
+
+const ORGANIZATION: &str = "11111111-1111-4111-8111-111111111111";
+const BENEFIT: &str = "22222222-2222-4222-8222-222222222222";
 
 fn config_wire() -> serde_json::Value {
     json!({
         "environment": "sandbox",
         "activationInstanceName": "Fixture",
-        "licenseScope": {"organizationId": "11111111-1111-4111-8111-111111111111", "benefitIds": ["22222222-2222-4222-8222-222222222222"]}
+        "licenseScope": {"organizationId": ORGANIZATION, "benefitIds": [BENEFIT]}
     })
 }
 
 fn config() -> PolarLicenseConfig {
-    serde_json::from_value(config_wire()).unwrap()
+    PolarLicenseConfig::new(
+        Environment::Sandbox,
+        "Fixture",
+        LicenseScope {
+            organization_id: ORGANIZATION.into(),
+            benefit_ids: vec![BENEFIT.into()],
+        },
+    )
+}
+
+fn activation_intent(key: &str) -> Intent {
+    Intent {
+        operation: Operation::Activate,
+        license_key: Some(key.into()),
+        activation: None,
+    }
 }
 
 #[test]
 fn public_config_defaults_and_construction_need_no_runtime_or_network() {
     let config = config();
-    let _: &LicenseScope = &config.license_scope;
+    let wire: PolarLicenseConfig = serde_json::from_value(config_wire()).unwrap();
+    assert_eq!(
+        serde_json::to_value(&config).unwrap(),
+        serde_json::to_value(&wire).unwrap(),
+    );
     assert_eq!(config.request_timeout_seconds, 30.0);
     assert_eq!(config.operation_timeout_seconds, 60.0);
     assert_eq!(config.maximum_request_attempts, 3);
@@ -26,19 +50,12 @@ fn public_config_defaults_and_construction_need_no_runtime_or_network() {
     let provider = PolarLicenseProvider::new(config).unwrap();
     fn send_sync<T: Send + Sync>(_: &T) {}
     send_sync(&provider);
-    let intent: Intent = serde_json::from_value(json!({
-        "operation": "activate", "licenseKey": "FIXTURE-KEY"
-    }))
-    .unwrap();
     fn send_future<T>(_: impl Future<Output = Result<T, Failure>> + Send) {}
     // Constructing and dropping an unpolled execution does no work.
-    send_future::<ProviderReply>(provider.execute(intent));
-    let intent: Intent = serde_json::from_value(json!({
-        "operation": "activate", "licenseKey": "FIXTURE-KEY"
-    }))
-    .unwrap();
+    send_future::<ProviderReply>(provider.execute(activation_intent("FIXTURE-KEY")));
     send_future::<ProviderReply>(
-        provider.execute_with_cancellation(intent, std::future::pending()),
+        provider
+            .execute_with_cancellation(activation_intent("FIXTURE-KEY"), std::future::pending()),
     );
     send_future::<Activation>(provider.activate("FIXTURE-KEY"));
     let activation: Activation = serde_json::from_value(json!({
@@ -135,12 +152,13 @@ fn assert_invalid_config(configuration: PolarLicenseConfig) {
 #[tokio::test]
 async fn execute_and_typed_activation_preserve_invalid_key_errors() {
     let provider = PolarLicenseProvider::new(config()).unwrap();
-    let intent: Intent = serde_json::from_value(json!({
-        "operation": "activate", "licenseKey": " "
-    }))
-    .unwrap();
     assert_eq!(
-        provider.execute(intent).await.err().unwrap().code,
+        provider
+            .execute(activation_intent(" "))
+            .await
+            .err()
+            .unwrap()
+            .code,
         ErrorCode::InvalidLicenseKey
     );
     assert_eq!(

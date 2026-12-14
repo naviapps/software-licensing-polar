@@ -5,19 +5,14 @@ use software_licensing_polar::{
 
 #[tokio::main(flavor = "current_thread")]
 async fn main() {
-    let provider = PolarLicenseProvider::new(PolarLicenseConfig {
-        activation_instance_name: "Fixture".into(),
-        license_scope: LicenseScope {
+    let provider = PolarLicenseProvider::new(PolarLicenseConfig::new(
+        Environment::Sandbox,
+        "Fixture",
+        LicenseScope {
             organization_id: "11111111-1111-4111-8111-111111111111".into(),
             benefit_ids: vec!["22222222-2222-4222-8222-222222222222".into()],
         },
-        environment: Environment::Sandbox,
-        maximum_request_attempts: 1,
-        base_retry_delay: 0.1,
-        maximum_retry_delay: 0.1,
-        request_timeout_seconds: 1.0,
-        operation_timeout_seconds: 1.0,
-    })
+    ))
     .expect("Build a provider without sending a request");
 
     // These values deliberately cannot produce HTTP requests.

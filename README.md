@@ -24,12 +24,12 @@ For a first run, copy the [standalone Rust consumer](fixtures/consumers/rust/src
 from the selected revision to `src/main.rs` in a Cargo binary project and run
 `cargo run`. Keep the consumer's `Cargo.lock`.
 
-Construct a `PolarLicenseProvider` with a `PolarLicenseConfig` and an explicit
-`Environment::Sandbox` or `Environment::Production`. The configuration requires
-a device label, a Polar organization UUID and a nonempty allowlist of license
-benefit UUIDs from the same environment. The constructor validates configuration
-without contacting Polar. Keep sandbox and production license records in separate
-storage namespaces.
+Use `PolarLicenseConfig::new` to select an explicit `Environment::Sandbox` or
+`Environment::Production`, a device label, and a `LicenseScope`. The scope
+requires the organization UUID and a nonempty allowlist of benefit UUIDs from
+the same environment. Pass the configuration to `PolarLicenseProvider::new` to
+validate it without contacting Polar. Keep sandbox and production license
+records in separate storage namespaces.
 
 The async `activate`, `validate` and `deactivate` methods accept and return
 SoftwareLicensing's public types. `execute_with_cancellation` takes a typed
