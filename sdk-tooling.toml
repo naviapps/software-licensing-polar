@@ -1,44 +1,27 @@
 [tooling]
 revision = "c1886597401b3ef5433ce177d6a76e2662258d61"
 
-[[native.artifacts]]
-id = "sdk"
-symbol_prefix = "software_licensing_polar_"
-minimum_macos = "26.0"
-
 [checks.rust_c]
 git_url = "https://github.com/naviapps/software-licensing-polar.git"
 rust_packages = ["software-licensing-polar"]
 rust_git_dependencies = ["software-licensing"]
 rust_registry_dependencies = { tokio = ["macros", "rt"] }
 
-[checks.rust_c.c]
-framework = "Artifacts/CSoftwareLicensingPolar.xcframework/macos-arm64_x86_64/CSoftwareLicensingPolar.framework"
-header = "software_licensing_polar.h"
-c_fixture = "crates/ffi/tests/c/abi.c"
-
-[checks.bindings]
-abi_fixture = "crates/ffi/tests/c/abi.c"
-
 [distribution.macos]
 commands = [
-  ["rustup", "target", "add", "aarch64-apple-darwin", "x86_64-apple-darwin"],
   ["cargo", "fetch", "--locked"],
+  ["mise", "run", "check"],
   ["sdk-tooling", "python", "-m", "unittest", "discover", "-s", "distribution/tests"],
-  ["sdk-tooling", "xcframework", "--ensure"],
-  ["sdk-tooling", "rust-c-consumers", "--git-dependencies-from-lock"],
+  ["sdk-tooling", "python", "distribution/verify_notices.py"],
+  ["sdk-tooling", "rust-c-consumers", "--language", "rust", "--git-dependencies-from-lock"],
 ]
 
 [distribution.windows]
 commands = [
   ["rustup", "install", "--no-self-update"],
+  ["cargo", "test", "--workspace", "--locked", "--target", "x86_64-pc-windows-msvc"],
   ["sdk-tooling", "python", "-m", "unittest", "discover", "-s", "distribution/tests"],
-  [
-    "sdk-tooling",
-    "windows",
-    "-m",
-    "distribution.verify_windows",
-  ],
+  ["sdk-tooling", "python", "distribution/verify_notices.py"],
   [
     "sdk-tooling",
     "rust-c-consumers",

@@ -1,7 +1,6 @@
 # SoftwareLicensing Polar
 
-A provider for Polar's public customer-portal license API with Rust and C
-interfaces. The Rust implementation uses
+A Rust provider for Polar's public customer-portal license API. It uses
 [SoftwareLicensing](https://github.com/naviapps/software-licensing) types for activation,
 validation, deactivation and failures. SoftwareLicensing owns license state, offline
 grace and recovery. The host owns secure storage, commercial policy and the choice
@@ -36,16 +35,6 @@ The async `activate`, `validate` and `deactivate` methods accept and return
 SoftwareLicensing's public types. `execute_with_cancellation` takes a typed
 `Intent` and returns mutation outcome evidence when cancelled. Dropping the future
 stops local work and discards that evidence.
-
-## C
-
-Use the generated `software_licensing_polar.h` for [ABI 3](crates/ffi/src/lib.rs)
-from the same revision as the native library. On macOS, link
-`CSoftwareLicensingPolar.framework` from the XCFramework built by
-`mise run prepare-native`. On Windows, link the x64 import library and keep the
-matching `software_licensing_polar.dll` available at runtime. The
-[C fixture](crates/ffi/tests/c/abi.c) demonstrates callback timing, ownership and
-cancellation with synthetic inputs.
 
 ## Protocol and security contract
 
@@ -124,62 +113,32 @@ cargo fetch --locked
 mise run --skip-tools check-source
 ```
 
-For the full macOS check, install the tools from [mise.toml](mise.toml) and
-prepare the framework:
+Install the tools from [mise.toml](mise.toml) for the Rust checks and
+repository-wide lint:
 
 ```sh
-mise trust mise.toml
 mise install
-mise exec -- rustup target add aarch64-apple-darwin x86_64-apple-darwin
-mise exec -- cargo fetch --locked
 mise run check
 ```
 
-`mise run check` runs the Rust checks and `check-bindings`, which runs lint and a C
-fixture against the generated framework. Protocol tests use synthetic inputs and
-transport tests use loopback servers. The [SDK checks](.github/workflows/check.yml)
-also run Rust tests on Windows x64.
-
-`mise run prepare-native` reuses a verified framework and otherwise builds it with
-pinned SDK Tooling. `mise run sdk-tooling -- xcframework` rebuilds the framework.
-The XCFramework and its receipt are local outputs under `Artifacts/`. The native
-build uses the pinned `cbindgen` to generate the C header and module map, which
-the XCFramework includes. Run `mise run sdk-tooling -- c-headers generate` to
-generate both files under `crates/ffi`.
+Protocol tests use synthetic inputs and transport tests use loopback servers.
+The [SDK checks](.github/workflows/check.yml) run Rust tests on macOS and Windows x64.
 
 ## Distribution checks
 
-[`sdk-tooling.toml`](sdk-tooling.toml) declares the hosted distribution checks.
-On macOS, run them from a clean, committed checkout. The C fixture links a
-verified copy of the framework. The standalone Rust consumer builds from
-separate Git mirrors of the exact SDK and SoftwareLicensing revisions.
+Run the [distribution checks](sdk-tooling.toml) from a clean, committed checkout
+on macOS or Windows x64. They verify the inherited LicenseKit notice against the
+locked SoftwareLicensing source. The independent Rust consumer builds from
+separate Git mirrors of the exact Polar and SoftwareLicensing revisions.
 
 ```sh
 mise run check-distribution
 ```
 
-Run `mise run check-bindings` to prepare the framework, lint the SDK and exercise
-ownership and cancellation with the C ABI fixture.
-
-The Windows x64 distribution check runs Rust tests and a C executable against the
-verified Polar DLL. It checks the inherited notices against the pinned Core
-source. To run it locally, use a clean, committed checkout at a short path such
-as `C:\src\polar` on an owned Windows worker. Install the host-native Rust version
-from [`rust-toolchain.toml`](rust-toolchain.toml) and the Visual Studio C++ tools
-for the x64 target.
-
-```powershell
-mise trust mise.toml
-mise install python uv "cargo:cbindgen"
-rustup target add x86_64-pc-windows-msvc
-mise run sdk-tooling -- windows -m distribution.verify_windows
-```
-
-Windows ARM64 runs the x64 fixtures under emulation.
-
-If Cargo reports that a dependency checkout path is too long, set `CARGO_HOME`
-to a short writable path before running the driver. Use short writable `TEMP` and `TMP`
-paths if the long path belongs to the temporary build or independent consumer.
+For Windows acceptance, install the pinned host-native Rust toolchain and Visual
+Studio C++ tools for x64. Install the `x86_64-pc-windows-msvc` target when testing
+from Windows ARM64. If Cargo reports that a checkout or build path is too long,
+use short writable paths for the checkout, `CARGO_HOME`, `TEMP` and `TMP`.
 
 To run just the Rust consumer, use the same locked Git inputs:
 
@@ -194,9 +153,5 @@ before network access.
 ## License
 
 SoftwareLicensing Polar is available under the [MIT License](LICENSE).
-[`ThirdParty/`](ThirdParty/) contains Rust text notices, their provenance and the
-inherited LicenseKit notice. SDK Tooling reads registry dependency notices from
-verified Cargo archives and `COPYRIGHT-library.html` from the pinned compiler.
-The macOS framework includes the original notices in
-`Resources/ThirdPartyNotices.txt` and the Windows native build includes them in
-its `ThirdParty/` directory.
+The [LicenseKit notice](ThirdParty/LicenseKit/LICENSE) is inherited from the
+pinned SoftwareLicensing source.

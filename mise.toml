@@ -5,7 +5,6 @@ idiomatic_version_file_enable_tools = ["rust"]
 
 [tools]
 python = "3.15.2"
-"cargo:cbindgen" = "0.29.4"
 ruff = "0.17.6"
 dprint = "0.65.0"
 jactionlint = "2.6.0"
@@ -26,22 +25,10 @@ run = [
   "cargo test --workspace --locked --offline",
 ]
 
-[tasks.prepare-native]
-description = "Prepare the source-matched macOS framework"
-run = [{ task = "sdk-tooling", args = ["xcframework", "--ensure"] }]
-
-[tasks.check-bindings]
-description = "Lint the SDK and run its C ABI fixture"
-depends = ["prepare-native"]
-run = [
-  { task = "sdk-tooling", args = ["quality", "check"] },
-  { task = "sdk-tooling", args = ["check-binding", "c"] },
-]
-
 [tasks.check]
-description = "Run the Rust and macOS C ABI checks"
-run = [{ task = "check-source" }, { task = "check-bindings" }]
+description = "Run the Rust checks and repository-wide lint"
+run = [{ task = "check-source" }, { task = "sdk-tooling", args = ["quality", "check"] }]
 
 [tasks.check-distribution]
-description = "Run the macOS distribution plan, including independent Rust and C clients"
-run = [{ task = "sdk-tooling", args = ["distribution", "check", "--platform", "macos"] }]
+description = "Run the host distribution plan, including the independent Rust client"
+run = [{ task = "sdk-tooling", args = ["distribution", "check"] }]
