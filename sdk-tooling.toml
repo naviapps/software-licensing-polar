@@ -11,8 +11,8 @@ rust_registry_dependencies = { tokio = ["macros", "rt"] }
 commands = [
   ["cargo", "fetch", "--locked"],
   ["mise", "run", "check"],
-  ["sdk-tooling", "python", "-m", "unittest", "discover", "-s", "distribution/tests"],
-  ["sdk-tooling", "python", "distribution/verify_notices.py"],
+  ["python", "-m", "unittest", "discover", "-s", "distribution/tests"],
+  ["python", "distribution/verify_notices.py"],
   ["sdk-tooling", "rust-c-consumers", "--language", "rust", "--git-dependencies-from-lock"],
 ]
 
@@ -20,8 +20,8 @@ commands = [
 commands = [
   ["rustup", "install", "--no-self-update"],
   ["cargo", "test", "--workspace", "--locked", "--target", "x86_64-pc-windows-msvc"],
-  ["sdk-tooling", "python", "-m", "unittest", "discover", "-s", "distribution/tests"],
-  ["sdk-tooling", "python", "distribution/verify_notices.py"],
+  ["python", "-m", "unittest", "discover", "-s", "distribution/tests"],
+  ["python", "distribution/verify_notices.py"],
   [
     "sdk-tooling",
     "rust-c-consumers",
