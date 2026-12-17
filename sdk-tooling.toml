@@ -11,7 +11,8 @@ rust_registry_dependencies = { tokio = ["macros", "rt"] }
 [distribution.macos]
 commands = [
   ["cargo", "fetch", "--locked"],
-  ["mise", "run", "check"],
+  ["mise", "run", "check-source"],
+  ["sdk-tooling", "quality", "check"],
   ["sdk-tooling", "rust-c-consumers", "--language", "rust", "--git-dependencies-from-lock"],
 ]
 
