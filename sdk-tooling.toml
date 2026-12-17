@@ -1,18 +1,17 @@
 [tooling]
-revision = "5433a7ca9d0e442f29e7be863c2064273453aae5"
+revision = "17794b22bd77d3e9a76877a822255a06ed8ab9ec"
 
 [checks.rust_c]
 git_url = "https://github.com/naviapps/software-licensing-polar.git"
 rust_packages = ["software-licensing-polar"]
 rust_git_dependencies = ["software-licensing"]
+rust_inherited_notice = { package = "software-licensing", directory = "ThirdParty/LicenseKit" }
 rust_registry_dependencies = { tokio = ["macros", "rt"] }
 
 [distribution.macos]
 commands = [
   ["cargo", "fetch", "--locked"],
   ["mise", "run", "check"],
-  ["python", "-m", "unittest", "discover", "-s", "distribution/tests"],
-  ["python", "distribution/verify_notices.py"],
   ["sdk-tooling", "rust-c-consumers", "--language", "rust", "--git-dependencies-from-lock"],
 ]
 
@@ -20,8 +19,6 @@ commands = [
 commands = [
   ["rustup", "install", "--no-self-update"],
   ["cargo", "test", "--workspace", "--locked", "--target", "x86_64-pc-windows-msvc"],
-  ["python", "-m", "unittest", "discover", "-s", "distribution/tests"],
-  ["python", "distribution/verify_notices.py"],
   [
     "sdk-tooling",
     "rust-c-consumers",

@@ -127,9 +127,9 @@ The [SDK checks](.github/workflows/check.yml) run Rust tests on macOS and Window
 ## Distribution checks
 
 Run the [distribution checks](sdk-tooling.toml) from a clean, committed checkout
-on macOS or Windows x64. They verify the inherited LicenseKit notice against the
-locked SoftwareLicensing source. The independent Rust consumer builds from
-separate Git mirrors of the exact Polar and SoftwareLicensing revisions.
+on macOS or Windows x64. The independent Rust consumer builds from separate Git
+mirrors of the exact Polar and SoftwareLicensing revisions. SDK Tooling uses the
+SoftwareLicensing mirror to verify the inherited LicenseKit notice byte for byte.
 
 ```sh
 mise run check-distribution
