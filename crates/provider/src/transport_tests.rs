@@ -1275,33 +1275,39 @@ fn unconfirmed_version_fields() -> [String; 6] {
 
 #[tokio::test]
 async fn unconfirmed_api_version_never_accepts_success() {
+    let mut operations = Vec::new();
+    let mut responses = Vec::new();
     for version in unconfirmed_version_fields() {
         for operation in [
             Operation::Activate,
             Operation::Validate,
             Operation::Deactivate,
         ] {
-            let body = if operation == Operation::Deactivate {
-                String::new()
+            let (status, body) = if operation == Operation::Deactivate {
+                (204, String::new())
             } else {
-                granted_response(operation).to_string()
+                (200, granted_response(operation).to_string())
             };
-            let status = if operation == Operation::Deactivate {
-                204
-            } else {
-                200
-            };
-            let bytes=format!("HTTP/1.1 {status} Fixture\r\nContent-Length: {}\r\n{version}Connection: close\r\n\r\n{body}",body.len()).into_bytes();
-            let fixture = Fixture::new(vec![Response::raw(bytes)]).await;
-            let error = failure(fixture.provider(config()).execute(intent(operation)).await);
-            assert_eq!(error.code, ErrorCode::UnexpectedProviderResponse);
-            assert_eq!(
-                error.mutation_outcome,
-                (operation != Operation::Validate)
-                    .then_some(software_licensing::MutationOutcome::Unknown)
-            );
-            fixture.assert_attempts(1);
+            let bytes = format!(
+                "HTTP/1.1 {status} Fixture\r\nContent-Length: {}\r\n{version}Connection: close\r\n\r\n{body}",
+                body.len()
+            )
+            .into_bytes();
+            responses.push(Response::raw(bytes));
+            operations.push(operation);
         }
+    }
+
+    let fixture = Fixture::new(responses).await;
+    let provider = fixture.provider(config());
+    for (index, operation) in operations.into_iter().enumerate() {
+        let error = failure(provider.execute(intent(operation)).await);
+        assert_eq!(error.code, ErrorCode::UnexpectedProviderResponse);
+        assert_eq!(
+            error.mutation_outcome,
+            (operation != Operation::Validate).then_some(MutationOutcome::Unknown)
+        );
+        fixture.assert_attempts(index + 1);
     }
 }
 
@@ -1309,6 +1315,8 @@ async fn unconfirmed_api_version_never_accepts_success() {
 async fn unconfirmed_client_errors_do_not_authorize_mutation_replays() {
     let versions = unconfirmed_version_fields();
     let not_found = r#"{"error":"ResourceNotFound","detail":"TEST-KEY"}"#;
+    let mut cases = Vec::new();
+    let mut responses = Vec::new();
     for operation in [
         Operation::Activate,
         Operation::Validate,
@@ -1319,41 +1327,50 @@ async fn unconfirmed_client_errors_do_not_authorize_mutation_replays() {
             (429, ErrorCode::RateLimited, ""),
         ] {
             for version in &versions {
-                let response = Response::raw(
+                responses.push(Response::raw(
                     format!(
                         "HTTP/1.1 {status} Fixture\r\nContent-Length: {}\r\n{version}Retry-After: 0\r\nConnection: close\r\n\r\n{body}",
                         body.len()
                     )
                     .into_bytes(),
-                );
-                let fixture = Fixture::new(vec![response, Response::success_for(operation)]).await;
-                let provider = fixture.provider(config());
-                let result = if operation == Operation::Validate {
-                    provider.validate(activation()).await.map(|_| ())
-                } else {
-                    provider.execute(intent(operation)).await.map(|_| ())
-                };
-                if operation == Operation::Validate && status == 429 {
-                    assert!(result.is_ok());
-                    fixture.assert_attempts(2);
-                    continue;
+                ));
+                let retries = operation == Operation::Validate && status == 429;
+                if retries {
+                    responses.push(Response::success_for(operation));
                 }
-                let error = failure(result);
-                assert_eq!(
-                    error,
-                    Failure {
-                        code,
-                        status_code: Some(status),
-                        retry_after_seconds: Some(0),
-                        mutation_outcome: (operation != Operation::Validate)
-                            .then_some(MutationOutcome::Unknown),
-                    },
-                    "{operation:?}/{status}/{version:?}"
-                );
-                assert!(!serde_json::to_string(&error).unwrap().contains("TEST-KEY"));
-                fixture.assert_attempts(1);
+                cases.push((operation, status, code, version, retries));
             }
         }
+    }
+
+    let fixture = Fixture::new(responses).await;
+    let provider = fixture.provider(config());
+    let mut attempts = 0;
+    for (operation, status, code, version, retries) in cases {
+        let result = if operation == Operation::Validate {
+            provider.validate(activation()).await.map(|_| ())
+        } else {
+            provider.execute(intent(operation)).await.map(|_| ())
+        };
+        attempts += if retries { 2 } else { 1 };
+        fixture.assert_attempts(attempts);
+        if retries {
+            assert!(result.is_ok());
+            continue;
+        }
+        let error = failure(result);
+        assert_eq!(
+            error,
+            Failure {
+                code,
+                status_code: Some(status),
+                retry_after_seconds: Some(0),
+                mutation_outcome: (operation != Operation::Validate)
+                    .then_some(MutationOutcome::Unknown),
+            },
+            "{operation:?}/{status}/{version:?}"
+        );
+        assert!(!serde_json::to_string(&error).unwrap().contains("TEST-KEY"));
     }
 }
 
