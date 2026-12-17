@@ -1,5 +1,5 @@
 [tooling]
-revision = "17794b22bd77d3e9a76877a822255a06ed8ab9ec"
+revision = "d036ebd9608dbbca65d5e874d4c6526d6b54fb7f"
 
 [checks.rust_c]
 git_url = "https://github.com/naviapps/software-licensing-polar.git"
