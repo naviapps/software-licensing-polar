@@ -122,14 +122,17 @@ mise run check
 ```
 
 Protocol tests use synthetic inputs and transport tests use loopback servers.
-The [SDK checks](.github/workflows/check.yml) run Rust tests on macOS and Windows x64.
+The [SDK checks](.github/workflows/check.yml) run Rust tests on macOS with Xcode 26
+and on Windows x64.
 
 ## Distribution checks
 
 Run the [distribution checks](sdk-tooling.toml) from a clean, committed checkout
-on macOS or Windows x64. The independent Rust consumer builds from separate Git
-mirrors of the exact Polar and SoftwareLicensing revisions. SDK Tooling uses the
-SoftwareLicensing mirror to verify the inherited LicenseKit notice byte for byte.
+on macOS or Windows x64. The macOS plan runs the source and quality checks, with
+Xcode 27 in hosted distribution. On both platforms, the independent Rust
+consumer builds from separate Git mirrors of the exact Polar and SoftwareLicensing
+revisions. SDK Tooling uses the SoftwareLicensing mirror to verify the inherited
+LicenseKit notice byte for byte.
 
 ```sh
 mise run check-distribution
