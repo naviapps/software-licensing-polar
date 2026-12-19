@@ -32,7 +32,10 @@ run = [
 
 [tasks.check]
 description = "Run the Rust checks and repository-wide lint"
-run = [{ task = "check-source" }, { task = "sdk-tooling", args = ["quality", "check"] }]
+run = [
+  { task = "check-source" },
+  { task = "sdk-tooling", args = ["quality", "check", "--skip-rust-format"] },
+]
 
 [tasks.check-distribution]
 description = "Run the host distribution plan, including the independent Rust client"
