@@ -1,4 +1,4 @@
-use crate::{Environment, Intent, LicenseScope, PolarLicenseConfig};
+use crate::{Environment, LicenseScope, PolarLicenseConfig, ProviderIntent};
 use serde_json::{Value, json};
 use software_licensing::{Activation, Command, Effect, Operation, Policy, Record, Reply, Session};
 use std::sync::Arc;
@@ -32,11 +32,17 @@ pub fn activation() -> Activation {
     }
 }
 
-pub fn intent(operation: Operation) -> Intent {
-    Intent {
-        operation,
-        license_key: (operation == Operation::Activate).then(|| "TEST-KEY".into()),
-        activation: (operation != Operation::Activate).then(activation),
+pub fn intent(operation: Operation) -> ProviderIntent {
+    match operation {
+        Operation::Activate => ProviderIntent::Activate {
+            license_key: Some("TEST-KEY".to_owned().into()),
+        },
+        Operation::Validate => ProviderIntent::Validate {
+            activation: activation(),
+        },
+        Operation::Deactivate => ProviderIntent::Deactivate {
+            activation: activation(),
+        },
     }
 }
 

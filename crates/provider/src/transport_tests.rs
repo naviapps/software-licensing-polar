@@ -1,6 +1,6 @@
 //! Real HTTP against owned loopback sockets. No external provider requests.
 use crate::{
-    API_VERSION, Intent, PolarLicenseConfig, PolarLicenseProvider,
+    API_VERSION, PolarLicenseConfig, PolarLicenseProvider, ProviderIntent,
     protocol::MAX_RESPONSE_BYTES,
     test_fixtures::{
         BENEFIT, INSTANCE, ORGANIZATION, OTHER, acknowledge_save, activation, granted_response,
@@ -684,22 +684,12 @@ async fn assert_uncertain_activation_survives_reopen(
     let started = acknowledge_save(&mut session, id, now);
     let Some(Effect::Provider {
         id,
-        operation: Operation::Activate,
-        license_key,
-        activation: None,
+        intent: intent @ ProviderIntent::Activate { .. },
     }) = started.effect
     else {
         panic!("Expected a Polar activation");
     };
-    let failure = failure(
-        provider
-            .execute(Intent {
-                operation: Operation::Activate,
-                license_key,
-                activation: None,
-            })
-            .await,
-    );
+    let failure = failure(provider.execute(intent).await);
     assert!(
         fixture
             .next()
@@ -891,15 +881,13 @@ async fn finish_polar_release(
 ) -> Reply {
     let Some(Effect::Provider {
         id,
-        operation: Operation::Deactivate,
-        license_key: None,
-        activation: Some(activation),
+        intent: intent @ ProviderIntent::Deactivate { .. },
     }) = started.effect
     else {
         panic!("Expected a Polar device release without validation");
     };
-    let result = match provider.deactivate(activation).await {
-        Ok(()) => ProviderReply::Deactivated,
+    let result = match provider.execute(intent).await {
+        Ok(reply) => reply,
         Err(failure) => ProviderReply::Failed { failure },
     };
     session
@@ -1439,10 +1427,11 @@ async fn saved_activation_rejections_precede_transport() {
         let mut saved = serde_json::to_value(activation()).unwrap();
         saved[field] = value;
         for operation in [Operation::Validate, Operation::Deactivate] {
-            let intent = Intent {
-                operation,
-                license_key: None,
-                activation: Some(serde_json::from_value(saved.clone()).unwrap()),
+            let activation = serde_json::from_value(saved.clone()).unwrap();
+            let intent = match operation {
+                Operation::Validate => ProviderIntent::Validate { activation },
+                Operation::Deactivate => ProviderIntent::Deactivate { activation },
+                Operation::Activate => unreachable!(),
             };
             assert_eq!(
                 failure(provider.execute(intent).await),
@@ -1490,10 +1479,8 @@ async fn unusable_keys_are_rejected_before_any_transport() {
         ("whitespace", Some(" \t\r\n".into())),
         ("oversized", Some("x".repeat(4097))),
     ] {
-        let intent = Intent {
-            operation: Operation::Activate,
-            license_key: key,
-            activation: None,
+        let intent = ProviderIntent::Activate {
+            license_key: key.map(Into::into),
         };
         assert_eq!(
             failure(provider.execute(intent).await),

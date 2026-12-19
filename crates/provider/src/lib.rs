@@ -6,7 +6,8 @@
 mod protocol;
 mod transport;
 
-pub use protocol::{API_VERSION, Environment, Intent, LicenseScope, PolarLicenseConfig};
+pub use protocol::{API_VERSION, Environment, LicenseScope, PolarLicenseConfig};
+pub use software_licensing::ProviderIntent;
 pub use transport::PolarLicenseProvider;
 
 #[cfg(test)]

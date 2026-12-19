@@ -1,7 +1,7 @@
 use serde_json::{Value, json};
-use software_licensing::{Activation, ErrorCode, Failure, Operation, ProviderReply, Validation};
+use software_licensing::{Activation, ErrorCode, Failure, ProviderReply, Validation};
 use software_licensing_polar::{
-    Environment, Intent, LicenseScope, PolarLicenseConfig, PolarLicenseProvider,
+    Environment, LicenseScope, PolarLicenseConfig, PolarLicenseProvider, ProviderIntent,
 };
 
 const ORGANIZATION: &str = "11111111-1111-4111-8111-111111111111";
@@ -26,11 +26,9 @@ fn config() -> PolarLicenseConfig {
     )
 }
 
-fn activation_intent(key: &str) -> Intent {
-    Intent {
-        operation: Operation::Activate,
-        license_key: Some(key.into()),
-        activation: None,
+fn activation_intent(key: &str) -> ProviderIntent {
+    ProviderIntent::Activate {
+        license_key: Some(key.to_owned().into()),
     }
 }
 

@@ -1,5 +1,5 @@
 use crate::{
-    Intent, PolarLicenseConfig,
+    PolarLicenseConfig, ProviderIntent,
     protocol::{self, Decision},
 };
 use reqwest::{
@@ -82,7 +82,7 @@ impl PolarLicenseProvider {
     /// Executes an intent within one total deadline, including body reads and
     /// retries. Transport errors are never replayed, including for validation.
     /// All failures, including provider rejections, use the `Err` channel.
-    pub async fn execute(&self, intent: Intent) -> Result<ProviderReply, Failure> {
+    pub async fn execute(&self, intent: ProviderIntent) -> Result<ProviderReply, Failure> {
         self.execute_with_cancellation(intent, pending()).await
     }
 
@@ -92,10 +92,10 @@ impl PolarLicenseProvider {
     /// future stops work without returning any outcome evidence.
     pub async fn execute_with_cancellation(
         &self,
-        intent: Intent,
+        intent: ProviderIntent,
         cancelled: impl Future<Output = ()>,
     ) -> Result<ProviderReply, Failure> {
-        let operation = intent.operation;
+        let operation = intent.operation();
         let deadline = Instant::now()
             + Duration::from_secs_f64(self.shared.configuration.operation_timeout_seconds);
         // Each await has the total deadline applied below. An outer timeout would
@@ -115,10 +115,8 @@ impl PolarLicenseProvider {
 
     pub async fn activate(&self, license_key: impl Into<String>) -> Result<Activation, Failure> {
         match self
-            .execute(Intent {
-                operation: Operation::Activate,
-                license_key: Some(license_key.into()),
-                activation: None,
+            .execute(ProviderIntent::Activate {
+                license_key: Some(zeroize::Zeroizing::new(license_key.into())),
             })
             .await?
         {
@@ -129,11 +127,7 @@ impl PolarLicenseProvider {
 
     pub async fn validate(&self, activation: Activation) -> Result<Validation, Failure> {
         match self
-            .execute(Intent {
-                operation: Operation::Validate,
-                license_key: None,
-                activation: Some(activation),
-            })
+            .execute(ProviderIntent::Validate { activation })
             .await?
         {
             ProviderReply::Validated { validation } => Ok(validation),
@@ -143,11 +137,7 @@ impl PolarLicenseProvider {
 
     pub async fn deactivate(&self, activation: Activation) -> Result<(), Failure> {
         match self
-            .execute(Intent {
-                operation: Operation::Deactivate,
-                license_key: None,
-                activation: Some(activation),
-            })
+            .execute(ProviderIntent::Deactivate { activation })
             .await?
         {
             ProviderReply::Deactivated => Ok(()),
@@ -157,7 +147,7 @@ impl PolarLicenseProvider {
 
     async fn execute_until(
         &self,
-        intent: Intent,
+        intent: ProviderIntent,
         deadline: Instant,
         cancelled: impl Future<Output = ()>,
     ) -> Result<ProviderReply, Failure> {

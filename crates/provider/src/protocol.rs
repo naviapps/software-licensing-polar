@@ -5,8 +5,8 @@ use fields::{Member, Text};
 use reqwest::{StatusCode, header::HeaderValue};
 use serde::{Deserialize, Serialize};
 use software_licensing::{
-    Activation, ErrorCode, Failure, MutationOutcome, Operation, ProviderReply, Validation,
-    identifier, required_license_key, valid_time,
+    Activation, ErrorCode, Failure, MutationOutcome, Operation, ProviderIntent, ProviderReply,
+    Validation, identifier, required_license_key, valid_time,
 };
 use std::borrow::Cow;
 use time::{OffsetDateTime, format_description::well_known::Rfc3339};
@@ -159,12 +159,6 @@ fn bad_response() -> Failure {
     Failure::new(ErrorCode::UnexpectedProviderResponse)
 }
 
-/// Credential-bearing intent; intentionally does not implement Debug.
-pub struct Intent {
-    pub operation: Operation,
-    pub license_key: Option<String>,
-    pub activation: Option<Activation>,
-}
 pub(crate) enum ExpectedReply {
     Activate(Zeroizing<String>),
     Validate(SavedIdentity),
@@ -238,7 +232,7 @@ pub(crate) enum Decision {
 /// Uses the configuration already validated by the provider constructor.
 pub(crate) fn request(
     config: &PolarLicenseConfig,
-    intent: Intent,
+    intent: ProviderIntent,
 ) -> Result<(ExpectedReply, String), Failure> {
     let encode = |key, activation_id, benefit_id, label| {
         serde_json::to_string(&RequestBody {
@@ -250,19 +244,18 @@ pub(crate) fn request(
         })
         .map_err(|_| bad_configuration())
     };
-    match intent.operation {
-        Operation::Activate => {
-            if intent.activation.is_some() {
-                return Err(bad_configuration());
-            }
+    let operation = intent.operation();
+    match intent {
+        ProviderIntent::Activate { license_key } => {
             let key = Zeroizing::new(required_license_key(
-                intent.license_key.unwrap_or_default(),
+                license_key
+                    .map(|mut key| std::mem::take(&mut *key))
+                    .unwrap_or_default(),
             )?);
             let body = encode(&key, None, None, Some(&config.activation_instance_name))?;
             Ok((ExpectedReply::Activate(key), body))
         }
-        Operation::Validate | Operation::Deactivate => {
-            let activation = intent.activation.ok_or_else(bad_configuration)?;
+        ProviderIntent::Validate { activation } | ProviderIntent::Deactivate { activation } => {
             if activation.source != SOURCE
                 || !config
                     .license_scope
@@ -282,7 +275,7 @@ pub(crate) fn request(
                 .take()
                 .ok_or_else(bad_configuration)?;
             canonical_uuid(&instance).map_err(|_| bad_configuration())?;
-            let validating = intent.operation == Operation::Validate;
+            let validating = operation == Operation::Validate;
             let benefit = std::mem::take(&mut activation.plan_identifier);
             let body = encode(
                 &key,

@@ -1,5 +1,6 @@
 use crate::{
-    protocol::{API_VERSION, Decision, Environment, HttpResponse, Intent, request, respond},
+    ProviderIntent,
+    protocol::{API_VERSION, Decision, Environment, HttpResponse, request, respond},
     test_fixtures::{
         BENEFIT, CREATED, INSTANCE, ORGANIZATION, OTHER, acknowledge_save, activation, config,
         granted_response, intent, pending_save, restore_session,
@@ -24,7 +25,7 @@ fn response(status: u16, value: Option<Value>) -> HttpResponse {
 fn decision(operation: Operation, status: u16, value: Option<Value>) -> Decision {
     decide(intent(operation), response(status, value))
 }
-fn decide(intent: Intent, response: HttpResponse) -> Decision {
+fn decide(intent: ProviderIntent, response: HttpResponse) -> Decision {
     let config = config();
     let (request, _) = request(&config, intent).unwrap();
     respond(&config, &request, response, 1, NOW)
@@ -48,25 +49,12 @@ fn complete_provider_effect(
     expected_activation: Option<&Activation>,
     response: HttpResponse,
 ) -> Reply {
-    let Some(Effect::Provider {
-        id,
-        operation,
-        license_key,
-        activation,
-    }) = start.effect
-    else {
+    let Some(Effect::Provider { id, intent }) = start.effect else {
         panic!("Expected provider effect for {expected_operation:?}");
     };
-    assert_eq!(operation, expected_operation);
-    assert_eq!(activation.as_ref(), expected_activation);
-    let result = session_reply(decide(
-        Intent {
-            operation,
-            license_key,
-            activation,
-        },
-        response,
-    ));
+    assert_eq!(intent.operation(), expected_operation);
+    assert_eq!(intent.activation(), expected_activation);
+    let result = session_reply(decide(intent, response));
     session
         .dispatch(Command::Provider {
             id,
@@ -116,8 +104,9 @@ fn fixed_versioned_public_json_requests_do_not_send_tokens_or_usage() {
             assert_eq!(body, expected.to_string());
         }
     }
-    let mut input = intent(Operation::Activate);
-    input.license_key = Some(" quote\"&=\\\n key ".into());
+    let input = ProviderIntent::Activate {
+        license_key: Some(" quote\"&=\\\n key ".to_owned().into()),
+    };
     let (_, body) = request(&config(), input).unwrap();
     let body: Value = serde_json::from_str(&body).unwrap();
     assert_eq!(body["key"], "quote\"&=\\key");

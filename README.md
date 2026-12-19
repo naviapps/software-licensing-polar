@@ -33,7 +33,7 @@ records in separate storage namespaces.
 
 The async `activate`, `validate` and `deactivate` methods accept and return
 SoftwareLicensing's public types. `execute_with_cancellation` takes a typed
-`Intent` and returns mutation outcome evidence when cancelled. Dropping the future
+`software_licensing::ProviderIntent` and returns mutation outcome evidence when cancelled. Dropping the future
 stops local work and discards that evidence.
 
 ## Protocol and security contract
