@@ -143,14 +143,11 @@ Studio C++ tools for x64. Install the `x86_64-pc-windows-msvc` target when testi
 from Windows ARM64. If Cargo reports that a checkout or build path is too long,
 use short writable paths for the checkout, `CARGO_HOME`, `TEMP` and `TMP`.
 
-For a focused Rust consumer check, fetch the producer dependencies and the
-registry helper dependencies from an SDK Tooling checkout at the revision in
-[`sdk-tooling.toml`](sdk-tooling.toml). Both fetches use the same Cargo home as
-the consumer check.
+For a focused Rust consumer check, fetch the producer dependencies into the same
+Cargo home as the consumer check and run the pinned SDK Tooling task.
 
 ```sh
 cargo fetch --locked
-cargo fetch --locked --manifest-path ../sdk-tooling/crates/cargo-registry/Cargo.toml
 mise run sdk-tooling -- rust-c-consumers --language rust --git-dependencies-from-lock
 ```
 

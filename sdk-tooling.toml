@@ -1,5 +1,5 @@
 [tooling]
-revision = "3fa180b084649756797c232390a84cc1b2a5d85d"
+revision = "c0951073441319913243ae2a7c9e4ae7fb4b2bf5"
 
 [checks.rust_c]
 git_url = "https://github.com/naviapps/software-licensing-polar.git"
@@ -11,13 +11,6 @@ rust_registry_dependencies = { tokio = ["macros", "rt"] }
 [distribution.macos]
 commands = [
   ["cargo", "fetch", "--locked"],
-  [
-    "cargo",
-    "fetch",
-    "--locked",
-    "--manifest-path",
-    "{tooling-rust}/crates/cargo-registry/Cargo.toml",
-  ],
   ["mise", "run", "check-source"],
   ["sdk-tooling", "quality", "check"],
   ["sdk-tooling", "rust-c-consumers", "--language", "rust", "--git-dependencies-from-lock"],
@@ -27,13 +20,6 @@ commands = [
 commands = [
   ["rustup", "install", "--no-self-update"],
   ["cargo", "fetch", "--locked"],
-  [
-    "cargo",
-    "fetch",
-    "--locked",
-    "--manifest-path",
-    "{tooling-rust}/crates/cargo-registry/Cargo.toml",
-  ],
   [
     "sdk-tooling",
     "rust-c-consumers",

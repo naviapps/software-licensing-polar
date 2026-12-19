@@ -12,7 +12,6 @@ concurrency:
   cancel-in-progress: true
 jobs:
   check:
-    uses: naviapps/sdk-tooling/.github/workflows/check-sdk.yml@e47c27c17f3393169aafbb97dd971e5241636042
+    uses: naviapps/sdk-tooling/.github/workflows/check-sdk.yml@c0951073441319913243ae2a7c9e4ae7fb4b2bf5
     with:
-      source-macos: "26"
-      windows: rust
+      macos-versions: '["26"]'
