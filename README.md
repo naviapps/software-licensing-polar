@@ -148,7 +148,7 @@ Cargo home as the consumer check and run the pinned SDK Tooling task.
 
 ```sh
 cargo fetch --locked
-mise run sdk-tooling -- rust-c-consumers --language rust --git-dependencies-from-lock
+mise run sdk-tooling -- rust-consumers --git-dependencies-from-lock
 ```
 
 Add `--windows-architecture x64` on Windows. The Rust fixture checks the resolved
