@@ -1,0 +1,17 @@
+name: Polar SDK checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: polar-sdk-${{ github.event_name == 'push' && github.run_id || github.ref }}
+  cancel-in-progress: true
+jobs:
+  check:
+    uses: naviapps/rust-sdk-tooling/.github/workflows/check-sdk.yml@874d4a391e895ca9983234cae0c63295d56fd68a
+    with:
+      macos-versions: '["26"]'
