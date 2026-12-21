@@ -221,6 +221,9 @@ mise run sdk-tooling -- rust-consumers --git-dependencies-from-lock
 
 This check builds an independent client from exact Git mirrors of the provider
 and SoftwareLicensing and verifies the inherited notice against its source.
+The initial `cargo fetch --locked` makes the producer's Git dependencies
+available locally. The client uses a fresh Cargo home and needs access to
+crates.io for registry dependencies.
 
 ## License
 
