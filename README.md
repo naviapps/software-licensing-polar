@@ -16,12 +16,31 @@ software-licensing-polar = { git = "https://github.com/naviapps/software-licensi
 tokio = { version = "1", features = ["macros", "rt"] }
 ```
 
-Create a project with `cargo new --bin polar-example` and add those dependencies
-to its `Cargo.toml`. Copy the [standalone consumer](fixtures/consumers/rust/src/main.rs)
-from the selected provider revision to `polar-example/src/main.rs` and run
-`cargo run` from that project. The example creates a provider, checks typed
-errors for invalid input, and cancels a synthetic activation before any HTTP
-request.
+Create a directory outside the SDK checkout and any existing Cargo workspace.
+
+```sh
+mkdir polar-example
+cd polar-example
+```
+
+With rustup, save a `rust-toolchain.toml` with the Rust release [pinned by the
+selected provider revision](rust-toolchain.toml) before initializing the project.
+
+```toml
+[toolchain]
+channel = "1.100.1"
+profile = "minimal"
+```
+
+```sh
+cargo init --bin --edition 2024
+```
+
+Add the dependencies above to `Cargo.toml`. Copy the
+[standalone consumer](fixtures/consumers/rust/src/main.rs) from the selected
+provider revision to `src/main.rs` and run `cargo run` from that project. The
+example creates a provider, checks typed errors for invalid input, and cancels a
+synthetic activation before any HTTP request.
 
 The provider runs on your Tokio runtime. It can be constructed outside the
 runtime, and clones share the client and its configuration. The crate re-exports
