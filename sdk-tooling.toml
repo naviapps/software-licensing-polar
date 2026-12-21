@@ -4,7 +4,6 @@ revision = "874d4a391e895ca9983234cae0c63295d56fd68a"
 [checks.rust_consumers]
 git_url = "https://github.com/naviapps/software-licensing-polar.git"
 rust_packages = ["software-licensing-polar"]
-rust_inherited_notice = { package = "software-licensing", directory = "ThirdParty/LicenseKit" }
 rust_registry_dependencies = { tokio = ["macros", "rt"] }
 
 [distribution.macos]
