@@ -16,6 +16,10 @@ software-licensing-polar = { git = "https://github.com/naviapps/software-licensi
 tokio = { version = "1", features = ["macros", "rt"] }
 ```
 
+Install [rustup](https://rust-lang.org/tools/install/). On Windows, use the
+MSVC toolchain with the Visual Studio C++ Build Tools and Windows SDK.
+Follow the [MSVC setup guide](https://rust-lang.github.io/rustup/installation/windows-msvc.html).
+
 Create a directory outside the SDK checkout and any existing Cargo workspace.
 
 ```sh
@@ -39,8 +43,16 @@ Linux, set it in your shell.
 export PATH="${CARGO_HOME:-$HOME/.cargo}/bin:$PATH"
 ```
 
-On Windows, put `%USERPROFILE%\.cargo\bin` first in your terminal's `Path`,
-using the `bin` directory under `CARGO_HOME` if set.
+On Windows, run this in PowerShell.
+
+```powershell
+$cargoHome = if ($env:CARGO_HOME) {
+    $env:CARGO_HOME
+} else {
+    Join-Path $env:USERPROFILE '.cargo'
+}
+$env:Path = "$(Join-Path $cargoHome 'bin');$env:Path"
+```
 
 Initialize the project.
 
@@ -48,7 +60,8 @@ Initialize the project.
 cargo init --bin --edition 2024
 ```
 
-Add the dependencies above to `Cargo.toml`. Copy the
+Add the dependencies above to the existing `[dependencies]` table in
+`Cargo.toml`. Copy the
 [standalone consumer](fixtures/consumers/rust/src/main.rs) from the selected
 provider revision to `src/main.rs` and run `cargo run` from that project. The
 example creates a provider, checks typed errors for invalid input, and cancels a
