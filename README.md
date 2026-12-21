@@ -26,9 +26,8 @@ request.
 The provider runs on your Tokio runtime. It can be constructed outside the
 runtime, and clones share the client and its configuration. The crate re-exports
 the shared types used at its API boundary. If the app also depends on the
-SoftwareLicensing session or storage crates, use the SoftwareLicensing Git URL
-and revision in the selected provider's [workspace dependencies](Cargo.toml)
-so the types agree.
+SoftwareLicensing session or storage crates, match the SoftwareLicensing Git URL
+and revision in the provider's [Cargo manifest](Cargo.toml) so the types agree.
 
 ## Configure an environment and product scope
 

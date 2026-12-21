@@ -1,8 +1,5 @@
-[workspace]
-members = ["crates/provider"]
-resolver = "3"
-
-[workspace.package]
+[package]
+name = "software-licensing-polar"
 version = "0.1.0"
 edition = "2024"
 license = "MIT"
@@ -10,9 +7,21 @@ publish = false
 repository = "https://github.com/naviapps/software-licensing-polar"
 rust-version = "1.99"
 
-# The installed-consumer check reads this shared type dependency from the workspace.
-[workspace.dependencies]
+[dependencies]
+httpdate = "1"
+reqwest = { version = "0.13.5", default-features = false, features = [
+  "native-tls",
+  "system-proxy",
+] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }
 software-licensing = { git = "https://github.com/naviapps/software-licensing.git", rev = "bcc5e0d43f3304fd4932778b1e70f8c54a91f266" }
+time = { version = "0.3", default-features = false, features = ["parsing"] }
+tokio = { version = "1", features = ["macros", "time"] }
+zeroize = "1"
+
+[dev-dependencies]
+tokio = { version = "1", features = ["io-util", "net", "rt", "sync", "test-util"] }
 
 [profile.release]
 lto = "thin"
