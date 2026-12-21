@@ -739,7 +739,7 @@ dependencies = [
 [[package]]
 name = "software-licensing"
 version = "0.1.0"
-source = "git+https://github.com/naviapps/software-licensing.git?rev=bcc5e0d43f3304fd4932778b1e70f8c54a91f266#bcc5e0d43f3304fd4932778b1e70f8c54a91f266"
+source = "git+https://github.com/naviapps/software-licensing.git?rev=41d2afa2134eedead57cab21da8c31c1e723fc4d#41d2afa2134eedead57cab21da8c31c1e723fc4d"
 dependencies = [
  "serde",
  "serde_json",
