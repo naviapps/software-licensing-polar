@@ -4,7 +4,6 @@
 /Artifacts/
 /build/
 /.swiftpm/
-**/__pycache__/
 /crates/ffi/include/software_licensing_polar.h
 /crates/ffi/module.modulemap
 .DS_Store
