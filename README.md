@@ -151,11 +151,19 @@ issues `Effect::Provider { id, intent }` for Polar, await
 `provider.execute_with_cancellation(intent, cancelled)`. Convert `Err(failure)`
 to `ProviderReply::Failed { failure }` and retain the result with
 `session.stage_provider_completion(id, reply)`. Then call
-`session.complete_provider_effect(id, now, was_cancelled)` and process its next
-effect. Pass the current Unix time in seconds wrapped in `Some`, or `None` when
-the clock is unavailable. Apply the retained reply with
-`Session::resume_completion` when the clock recovers. Save each persistence
-effect to secure storage and use the session state for UI.
+`session.complete_provider_effect(id, now, was_cancelled)` with the cancellation
+state observed by the host. Process its next effect even if cancellation left a
+known activation or release result to save.
+
+For `Effect::Persist { id, record }`, encode the record with `Record::encode`
+and save it atomically to secure storage. Acknowledge the same ID with
+`session.complete_effect(id, EffectCompletion::Persisted(success), now)`. Report
+encoding or storage failures with `success = false`.
+
+For both completions, pass the current Unix time in seconds wrapped in `Some`,
+or `None` when the clock is unavailable. Check `has_deferred_completion` and
+call `session.resume_completion(now, was_cancelled)` when the clock recovers.
+Use the session state for UI.
 
 ### Handle failures and recovery
 
