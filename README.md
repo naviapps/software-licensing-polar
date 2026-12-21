@@ -153,13 +153,15 @@ Use the [pinned Rust toolchain](rust-toolchain.toml) and
 unused dependency, Clippy, offline test, and GitHub Actions checks.
 
 ```sh
+mise trust mise.toml
 mise install
 mise exec -- cargo fetch --locked
 mise run check
 ```
 
 Use `mise run check-source` for the Rust checks alone after fetching the
-lockfile dependencies. Tests use synthetic fixtures or owned loopback servers.
+lockfile dependencies. The quality task installs its pinned lint tools when
+needed. Tests use synthetic fixtures or owned loopback servers.
 The [source check workflow](.github/workflows/check.yml) covers macOS and
 Windows x64 and checks documentation.
 
