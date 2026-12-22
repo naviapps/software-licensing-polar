@@ -15,7 +15,7 @@ reqwest = { version = "0.13.5", default-features = false, features = [
 ] }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }
-software-licensing = { git = "https://github.com/naviapps/software-licensing.git", rev = "d2e20df80afeff001f26fb7104de26cee1909944" }
+software-licensing = { git = "https://github.com/naviapps/software-licensing.git", rev = "0a74b58194b0db97c17e17784350805d21f0ce39" }
 time = { version = "0.3", default-features = false, features = ["parsing"] }
 tokio = { version = "1", features = ["macros", "time"] }
 zeroize = "1"
